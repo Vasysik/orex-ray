@@ -163,6 +163,7 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
+  static const _profilesIndex = 1;
   static const _appsIndex = 3;
   static const _networkIndex = 4;
   static const _geoDataIndex = 5;
@@ -193,7 +194,11 @@ class _AppShellState extends State<AppShell> {
   Widget build(BuildContext context) {
     final pages = <Widget>[
       BackdropGroup(
-        child: HomeScreen(tunnel: widget.tunnel, active: _index == 0),
+        child: HomeScreen(
+          tunnel: widget.tunnel,
+          onOpenProfiles: () => _selectPage(_profilesIndex),
+          active: _index == 0,
+        ),
       ),
       BackdropGroup(
         child: ProfilesScreen(profiles: widget.profiles, tunnel: widget.tunnel),

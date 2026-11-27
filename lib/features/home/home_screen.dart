@@ -20,10 +20,12 @@ class HomeScreen extends StatelessWidget {
   const HomeScreen({
     super.key,
     required this.tunnel,
+    this.onOpenProfiles,
     this.active = true,
   });
 
   final TunnelController tunnel;
+  final VoidCallback? onOpenProfiles;
   final bool active;
 
   @override
@@ -61,6 +63,7 @@ class HomeScreen extends StatelessWidget {
                               child: _QuickInfo(
                                 tunnel: tunnel,
                                 snapshot: snapshot,
+                                onOpenProfiles: onOpenProfiles,
                                 stretchProxyCard: true,
                               ),
                             ),
@@ -83,7 +86,11 @@ class HomeScreen extends StatelessWidget {
                       const SizedBox(height: 12),
                       _MobileStatusCard(tunnel: tunnel, snapshot: snapshot),
                       const SizedBox(height: 16),
-                      _QuickInfo(tunnel: tunnel, snapshot: snapshot),
+                      _QuickInfo(
+                        tunnel: tunnel,
+                        snapshot: snapshot,
+                        onOpenProfiles: onOpenProfiles,
+                      ),
                     ],
                   );
 
@@ -773,11 +780,13 @@ class _QuickInfo extends StatelessWidget {
   const _QuickInfo({
     required this.tunnel,
     required this.snapshot,
+    required this.onOpenProfiles,
     this.stretchProxyCard = false,
   });
 
   final TunnelController tunnel;
   final TunnelSnapshot snapshot;
+  final VoidCallback? onOpenProfiles;
   final bool stretchProxyCard;
 
   @override
@@ -794,7 +803,7 @@ class _QuickInfo extends StatelessWidget {
           isolateContentRepaints: !stretchProxyCard,
           padding: const EdgeInsets.all(20),
           child: profile == null
-              ? const _NoProfileCard()
+              ? _NoProfileCard(onOpenProfiles: onOpenProfiles)
               : Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1100,7 +1109,9 @@ class _QuickTargetTile extends StatelessWidget {
 }
 
 class _NoProfileCard extends StatelessWidget {
-  const _NoProfileCard();
+  const _NoProfileCard({required this.onOpenProfiles});
+
+  final VoidCallback? onOpenProfiles;
 
   @override
   Widget build(BuildContext context) {
@@ -1116,6 +1127,14 @@ class _NoProfileCard extends StatelessWidget {
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.bodySmall,
         ),
+        if (onOpenProfiles != null) ...[
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: onOpenProfiles,
+            icon: const Icon(Icons.add_rounded),
+            label: Text('Add profile'.tr),
+          ),
+        ],
       ],
     );
   }

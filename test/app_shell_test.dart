@@ -70,8 +70,13 @@ void main() {
         findsNothing,
       );
 
-      await _tapMobileTab(tester, 'Профили');
+      final addProfile = find.widgetWithText(FilledButton, 'Добавить профиль');
+      await tester.ensureVisible(addProfile);
+      await tester.pumpAndSettle();
+      await tester.tap(addProfile);
+      await tester.pumpAndSettle();
       expect(_mobileNavigationBar(tester).selectedIndex, 1);
+      expect(find.text('Серверы, пинг и балансировщики Xray'), findsOneWidget);
 
       await tester.binding.handlePopRoute();
       await tester.pump();
@@ -152,8 +157,11 @@ void main() {
       4,
     );
 
-    await tester.tap(profilesNav);
-    await tester.pump();
+    final addProfile = find.widgetWithText(FilledButton, 'Добавить профиль');
+    await tester.ensureVisible(addProfile);
+    await tester.pumpAndSettle();
+    await tester.tap(addProfile);
+    await tester.pumpAndSettle();
     expect(find.text('Серверы, пинг и балансировщики Xray'), findsOneWidget);
 
     await tester.binding.setSurfaceSize(const Size(660, 800));
