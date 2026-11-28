@@ -2608,6 +2608,53 @@ class _BalancerCard extends StatelessWidget {
   }
 }
 
+Widget _withImportFieldTraversal(
+  BuildContext context,
+  TextEditingController controller,
+  TextField field,
+) {
+  if (Theme.of(context).platform != TargetPlatform.android) return field;
+  return Actions(
+    actions: {
+      DirectionalCaretMovementIntent: _ImportFieldArrowAction(controller),
+    },
+    child: field,
+  );
+}
+
+class _ImportFieldArrowAction
+    extends ContextAction<DirectionalCaretMovementIntent> {
+  _ImportFieldArrowAction(this.controller);
+
+  final TextEditingController controller;
+
+  @override
+  bool get isActionEnabled => callingAction?.isActionEnabled ?? false;
+
+  @override
+  Object? invoke(
+    DirectionalCaretMovementIntent intent, [
+    BuildContext? context,
+  ]) {
+    final editAction = callingAction;
+    if (editAction == null || context == null) return null;
+    final before = controller.value;
+    final result =
+        Actions.of(context).invokeAction(editAction, intent, context);
+    // Let Flutter move the caret across wrapped lines before leaving the field.
+    if (intent is ExtendSelectionVerticallyToAdjacentLineIntent &&
+        intent.collapseSelection &&
+        before.selection.isCollapsed &&
+        before.composing.isCollapsed &&
+        controller.selection == before.selection) {
+      FocusManager.instance.primaryFocus?.focusInDirection(
+        intent.forward ? TraversalDirection.down : TraversalDirection.up,
+      );
+    }
+    return result;
+  }
+}
+
 class _ImportLinkDialog extends StatefulWidget {
   const _ImportLinkDialog({
     required this.profiles,
@@ -2734,32 +2781,41 @@ class _ImportLinkDialogState extends State<_ImportLinkDialog> {
 
   @override
   Widget build(BuildContext context) {
+    // Opening the Android IME here can leave confirmation keys stuck on old devices.
+    final focusPaste = !widget.openQrOnStart &&
+        Theme.of(context).platform == TargetPlatform.android;
     return AlertDialog(
       title: Text('Import profile'.tr),
+      scrollable: true,
       content: SizedBox(
         width: 560,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextField(
-              controller: _controller,
-              minLines: 4,
-              maxLines: 8,
-              autofocus: true,
-              enabled: !_importing,
-              keyboardType: TextInputType.url,
-              autocorrect: false,
-              enableSuggestions: false,
-              decoration: InputDecoration(
-                hintText: 'vless://…, vmess://…, ss://…, socks5://…',
-                errorText: _error,
+            _withImportFieldTraversal(
+              context,
+              _controller,
+              TextField(
+                controller: _controller,
+                minLines: 4,
+                maxLines: 8,
+                autofocus: !focusPaste,
+                enabled: !_importing,
+                keyboardType: TextInputType.url,
+                autocorrect: false,
+                enableSuggestions: false,
+                decoration: InputDecoration(
+                  hintText: 'vless://…, vmess://…, ss://…, socks5://…',
+                  errorText: _error,
+                ),
               ),
             ),
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
+                autofocus: focusPaste,
                 onPressed: _importing || _readingQr ? null : _pasteFromClipboard,
                 icon: const Icon(Icons.content_paste_rounded),
                 label: Text('Paste from clipboard'.tr),
@@ -2898,8 +2954,10 @@ class _ImportXrayJsonDialogState extends State<_ImportXrayJsonDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final focusPaste = Theme.of(context).platform == TargetPlatform.android;
     return AlertDialog(
       title: Text('Import Xray JSON'.tr),
+      scrollable: true,
       content: SizedBox(
         width: 620,
         child: Column(
@@ -2911,17 +2969,23 @@ class _ImportXrayJsonDialogState extends State<_ImportXrayJsonDialog> {
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 12),
-            TextField(
-              controller: _controller,
-              minLines: 5,
-              maxLines: 12,
-              autofocus: true,
-              enabled: !_importing,
-              autocorrect: false,
-              enableSuggestions: false,
-              decoration: InputDecoration(
-                hintText: '{ "outbounds": [...] }\nor https://example.com/config.json'.tr,
-                errorText: _error,
+            _withImportFieldTraversal(
+              context,
+              _controller,
+              TextField(
+                controller: _controller,
+                minLines: 5,
+                maxLines: 12,
+                autofocus: !focusPaste,
+                enabled: !_importing,
+                autocorrect: false,
+                enableSuggestions: false,
+                decoration: InputDecoration(
+                  hintText:
+                      '{ "outbounds": [...] }\nor https://example.com/config.json'
+                          .tr,
+                  errorText: _error,
+                ),
               ),
             ),
             const SizedBox(height: 8),
@@ -2935,6 +2999,7 @@ class _ImportXrayJsonDialogState extends State<_ImportXrayJsonDialog> {
                   label: Text('Choose .json'.tr),
                 ),
                 TextButton.icon(
+                  autofocus: focusPaste,
                   onPressed: _importing ? null : _pasteFromClipboard,
                   icon: const Icon(Icons.content_paste_rounded),
                   label: Text('From clipboard'.tr),

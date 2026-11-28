@@ -18,6 +18,118 @@ import 'package:orex_ray/shared/theme/orex_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  for (final (menuItem, pasteLabel, clipboardText) in [
+    ('Импорт ссылки', 'Вставить из буфера', 'socks5://example.test:1080'),
+    ('Импорт JSON Xray', 'Из буфера', '{"outbounds": []}'),
+  ]) {
+    testWidgets('D-pad can paste in $menuItem', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 569);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetViewInsets);
+      SharedPreferences.setMockInitialValues({});
+      final profiles = await ProfilesController.load();
+      final settings = await ConnectionSettingsController.load(
+        operatingSystem: 'android',
+      );
+      final tunnel = TunnelController(
+        engine: const _ProfilesTestTunnelEngine(),
+        profiles: profiles,
+        settings: settings,
+      );
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.getData') return {'text': clipboardText};
+        return null;
+      });
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(SystemChannels.platform, null);
+        tunnel.dispose();
+        profiles.dispose();
+        settings.dispose();
+      });
+
+      await tester.pumpWidget(MaterialApp(
+        theme: OrexTheme.dark.copyWith(platform: TargetPlatform.android),
+        home: Scaffold(body: ProfilesScreen(profiles: profiles, tunnel: tunnel)),
+      ));
+      await tester.tap(find.byIcon(Icons.add_rounded));
+      await tester.pumpAndSettle();
+      final option = find.text(menuItem).last;
+      await tester.ensureVisible(option);
+      final opensWithDpad = menuItem == 'Импорт ссылки';
+      if (opensWithDpad) {
+        Focus.of(tester.element(option)).requestFocus();
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      } else {
+        await tester.tap(option);
+      }
+      await tester.pumpAndSettle();
+      final field = tester.widget<EditableText>(find.byType(EditableText));
+      final paste = find.text(pasteLabel);
+      expect(Focus.of(tester.element(paste)).hasPrimaryFocus, isTrue);
+      if (!opensWithDpad) {
+        field.focusNode.requestFocus();
+        tester.view.viewInsets = const FakeViewPadding(bottom: 180);
+        await tester.pumpAndSettle();
+      }
+
+      expect(field.focusNode.hasPrimaryFocus, !opensWithDpad);
+      if (!opensWithDpad) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pumpAndSettle();
+      }
+      expect(field.focusNode.hasPrimaryFocus, isFalse);
+      if (!Focus.of(tester.element(paste)).hasPrimaryFocus) {
+        final focus = FocusManager.instance.primaryFocus!;
+        final wrapped = tester.getCenter(paste).dy > focus.rect.bottom;
+        await tester.sendKeyEvent(
+          wrapped
+              ? LogicalKeyboardKey.arrowDown
+              : LogicalKeyboardKey.arrowRight,
+        );
+        await tester.pumpAndSettle();
+      }
+      expect(Focus.of(tester.element(paste)).hasPrimaryFocus, isTrue);
+      expect(paste.hitTestable(), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+      expect(field.controller.text, clipboardText);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+      if (!field.focusNode.hasPrimaryFocus) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+        await tester.pumpAndSettle();
+      }
+      expect(field.focusNode.hasPrimaryFocus, isTrue);
+      field.controller.value = const TextEditingValue(
+        text: 'first\nsecond',
+        selection: TextSelection.collapsed(offset: 0),
+      );
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(field.focusNode.hasPrimaryFocus, isTrue);
+      expect(field.controller.selection.extentOffset, 6);
+
+      field.controller.text = clipboardText;
+      final save = opensWithDpad;
+      final dialogButton = find.text(save ? 'Сохранить' : 'Отмена');
+      final buttonFocus = Focus.of(tester.element(dialogButton));
+      buttonFocus.requestFocus();
+      await tester.pumpAndSettle();
+      expect(buttonFocus.hasPrimaryFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(profiles.profiles, hasLength(save ? 1 : 0));
+    });
+  }
+
   testWidgets('manual profile form selects every supported outbound protocol',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
