@@ -331,6 +331,55 @@ void main() {
       isNull,
     );
   });
+
+  test('late native startup events do not undo an Android VPN stop', () async {
+    await _mockStatus(messenger, targetId: '', status: 'disconnected');
+    final settings = await ConnectionSettingsController.load(
+      operatingSystem: 'android',
+    );
+    final routing = await AppRoutingController.load();
+    final engine = AndroidXrayEngine(settings: settings, appRouting: routing);
+    addTearDown(() async {
+      await engine.dispose();
+      routing.dispose();
+      settings.dispose();
+    });
+    final target = TunnelTarget.single(
+      TunnelProfile(
+        id: 'cancel-native-start',
+        name: 'Test VPN',
+        address: '127.0.0.1',
+        port: 443,
+        userId: '11111111-1111-4111-8111-111111111111',
+      ),
+    );
+
+    Future<void> emitNativeStatus(String status) =>
+        messenger.handlePlatformMessage(
+          eventsChannel.name,
+          const StandardMethodCodec().encodeSuccessEnvelope({
+            'status': status,
+            'mode': ConnectionMode.vpnTun.storageValue,
+            'targetId': target.id,
+          }),
+          null,
+        );
+
+    await engine.start(target, ConnectionMode.vpnTun);
+    await engine.stop();
+    expect(engine.current.status, TunnelStatus.disconnecting);
+
+    await emitNativeStatus('connecting');
+    await emitNativeStatus('connected');
+    expect(engine.current.status, TunnelStatus.disconnecting);
+
+    await emitNativeStatus('disconnected');
+    expect(engine.current.status, TunnelStatus.disconnected);
+
+    await engine.start(target, ConnectionMode.vpnTun);
+    await emitNativeStatus('connected');
+    expect(engine.current.status, TunnelStatus.connected);
+  });
 }
 
 Future<void> _mockStatus(

@@ -361,7 +361,6 @@ class AndroidXrayEngine
   }
 
   void _applyEvent(Map<String, dynamic> event) {
-    final wasConnected = _current.isConnected;
     final status = switch (event['status']) {
       'connecting' => TunnelStatus.connecting,
       'connected' => TunnelStatus.connected,
@@ -369,7 +368,15 @@ class AndroidXrayEngine
       'error' => TunnelStatus.error,
       _ => TunnelStatus.disconnected,
     };
+    // The service may still publish startup or statistics events while its
+    // stop command waits on the worker. Keep the stop pending until it ends.
+    if (_current.status == TunnelStatus.disconnecting &&
+        (status == TunnelStatus.connecting ||
+            status == TunnelStatus.connected)) {
+      return;
+    }
 
+    final wasConnected = _current.isConnected;
     final mode = ConnectionMode.fromStorageValue(event['mode'] as String?) ??
         _activeMode;
     _activeMode = mode;
