@@ -21,6 +21,7 @@ const orexL10nAr = <String, String>{
   'More': 'المزيد',
   'Settings': 'الإعدادات',
   'Language': 'اللغة',
+  'Offer app updates': 'اقتراح تحديثات التطبيق',
   'Same as system': 'لغة النظام',
   'Applies to the whole app': 'تُطبّق على التطبيق بالكامل',
   'Style': 'المظهر',

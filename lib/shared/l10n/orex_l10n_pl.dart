@@ -21,6 +21,7 @@ const orexL10nPl = <String, String>{
   'More': 'Więcej',
   'Settings': 'Ustawienia',
   'Language': 'Język',
+  'Offer app updates': 'Proponuj aktualizacje aplikacji',
   'Same as system': 'Język systemu',
   'Applies to the whole app': 'Dotyczy całej aplikacji',
   'Style': 'Styl',

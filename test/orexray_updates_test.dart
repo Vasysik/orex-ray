@@ -1,7 +1,42 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:orex_ray/core/app_version.dart';
 import 'package:orex_ray/core/update/orexray_updates.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  test('automatic offers can be disabled across launches', () async {
+    SharedPreferences.setMockInitialValues({});
+    final release = OrexRayRelease(
+      version: '0.7.1',
+      build: 14,
+      assetName: 'test.apk',
+      assetUri: Uri.parse('https://example.test/test.apk'),
+      assetBytes: 1,
+      checksumUri: Uri.parse('https://example.test/SHA256SUMS.txt'),
+      notes: '',
+      htmlUri: Uri.parse('https://example.test/release'),
+    );
+    final updates = await OrexRayUpdates.create(OrexAppVersion.fallback);
+    addTearDown(updates.dispose);
+    expect(updates.automaticOffersEnabled, isTrue);
+
+    await updates.setAutomaticOffersEnabled(false);
+    updates.available = release;
+    expect(updates.showBanner, isFalse);
+
+    final reopened = await OrexRayUpdates.create(OrexAppVersion.fallback);
+    addTearDown(reopened.dispose);
+    expect(reopened.automaticOffersEnabled, isFalse);
+    await reopened.checkAutomatically();
+    expect(reopened.state, OrexRayUpdateState.idle);
+    reopened.available = release;
+    expect(reopened.showBanner, isFalse);
+    await reopened.setAutomaticOffersEnabled(true);
+    expect(reopened.showBanner, isTrue);
+    await reopened.dismiss();
+    expect(reopened.showBanner, isFalse);
+  });
+
   test('versions compare numerically, not lexicographically', () {
     expect(
         OrexRayRelease.compareVersions('0.7.0+12', '0.6.8+11'), greaterThan(0));

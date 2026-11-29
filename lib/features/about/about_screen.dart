@@ -54,6 +54,16 @@ class AboutScreen extends StatelessWidget {
               const Divider(height: 1),
               AnimatedBuilder(
                 animation: updates!,
+                builder: (context, _) => SwitchListTile(
+                  key: const ValueKey('orexray-automatic-update-offers'),
+                  title: Text('Offer app updates'.tr),
+                  value: updates!.automaticOffersEnabled,
+                  onChanged: updates!.setAutomaticOffersEnabled,
+                ),
+              ),
+              const Divider(height: 1),
+              AnimatedBuilder(
+                animation: updates!,
                 builder: (context, _) {
                   final model = updates!;
                   return ListTile(

@@ -139,6 +139,7 @@ const orexL10nRu = <String, String>{
   'Check': 'Проверка',
   'Check failed': 'Проверка не удалась',
   'Check for updates': 'Проверить обновления',
+  'Offer app updates': 'Предлагать обновления приложения',
   'Check interval': 'Интервал проверки',
   'Check interval, seconds': 'Интервал проверки, секунд',
   'Check ping': 'Проверить пинг',

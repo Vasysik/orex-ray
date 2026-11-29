@@ -146,7 +146,7 @@ class _OrexRayAppState extends State<OrexRayApp> with WidgetsBindingObserver {
       return;
     }
     setState(() => _updates = updates);
-    await updates.check();
+    await updates.checkAutomatically();
   }
 
   void _syncPlatformStartupSettings() {

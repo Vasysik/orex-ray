@@ -20,6 +20,7 @@ const bool orexrayUpdateTestSameVersion = bool.fromEnvironment(
 
 const _releasesApi = 'https://api.github.com/repos/Vasysik/orex-ray/releases?per_page=30';
 const _dismissKey = 'orexray_update_dismissed_release_v1';
+const _automaticOffersKey = 'orexray_update_automatic_offers_v1';
 
 class OrexRayRelease {
   const OrexRayRelease({
@@ -140,7 +141,8 @@ class OrexRayUpdateToken {
 enum OrexRayUpdateState { idle, checking, upToDate, available, error }
 
 class OrexRayUpdates extends ChangeNotifier {
-  OrexRayUpdates._(this.current, this._prefs);
+  OrexRayUpdates._(this.current, this._prefs)
+      : _automaticOffersEnabled = _prefs.getBool(_automaticOffersKey) ?? true;
 
   final OrexAppVersion current;
   final SharedPreferences _prefs;
@@ -149,6 +151,7 @@ class OrexRayUpdates extends ChangeNotifier {
   OrexRayRelease? available;
   String? error;
   String? _dismissed;
+  bool _automaticOffersEnabled;
   bool _disposed = false;
 
   static Future<OrexRayUpdates> create(OrexAppVersion current) async {
@@ -157,8 +160,21 @@ class OrexRayUpdates extends ChangeNotifier {
   }
 
   bool get supportsInstall => Platform.isAndroid || Platform.isWindows;
-  bool get showBanner => available != null && available!.tag != _dismissed;
+  bool get automaticOffersEnabled => _automaticOffersEnabled;
+  bool get showBanner =>
+      _automaticOffersEnabled && available != null && available!.tag != _dismissed;
   void _notify() { if (!_disposed) notifyListeners(); }
+
+  Future<void> setAutomaticOffersEnabled(bool enabled) async {
+    if (_automaticOffersEnabled == enabled) return;
+    _automaticOffersEnabled = enabled;
+    _notify();
+    await _prefs.setBool(_automaticOffersKey, enabled);
+  }
+
+  Future<void> checkAutomatically() async {
+    if (_automaticOffersEnabled) await check();
+  }
 
   Future<void> dismiss() async {
     final release = available;

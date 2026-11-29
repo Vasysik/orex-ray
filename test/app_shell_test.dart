@@ -9,7 +9,9 @@ import 'package:orex_ray/core/profiles/profiles_controller.dart';
 import 'package:orex_ray/core/settings/connection_settings_controller.dart';
 import 'package:orex_ray/core/tunnel/tunnel_engine.dart';
 import 'package:orex_ray/core/tunnel/tunnel_models.dart';
+import 'package:orex_ray/core/update/orexray_updates.dart';
 import 'package:orex_ray/features/home/tunnel_controller.dart';
+import 'package:orex_ray/features/settings/more_screen.dart';
 import 'package:orex_ray/features/shell/app_shell.dart';
 import 'package:orex_ray/shared/theme/orex_theme.dart';
 import 'package:orex_ray/shared/theme/theme_controller.dart';
@@ -29,6 +31,7 @@ void main() {
       );
       final theme = await ThemeController.load();
       final appRouting = await AppRoutingController.load();
+      final updates = await OrexRayUpdates.create(OrexAppVersion.fallback);
       final geoData = (await tester.runAsync(
         () => GeoDataController.load(directoryOverride: Directory.current),
       ))!;
@@ -44,6 +47,7 @@ void main() {
         theme.dispose();
         appRouting.dispose();
         geoData.dispose();
+        updates.dispose();
       });
 
       await tester.pumpWidget(
@@ -57,6 +61,7 @@ void main() {
             appRouting: appRouting,
             geoData: geoData,
             appVersion: OrexAppVersion.fallback,
+            updates: updates,
           ),
         ),
       );
@@ -93,6 +98,46 @@ void main() {
       expect(find.byType(AlertDialog), findsNothing);
       expect(_mobileNavigationBar(tester).selectedIndex, 2);
 
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(_mobileNavigationBar(tester).selectedIndex, 0);
+
+      await _tapMobileTab(tester, 'Ещё');
+      final more = find.byType(MoreScreen);
+      for (final title in [
+        if (!Platform.isWindows) 'Приложения',
+        'Сеть',
+        'GeoData',
+        'Фоновая работа',
+        'Интерфейс',
+        'Диагностика',
+        'О приложении',
+      ]) {
+        final tile = find.descendant(of: more, matching: find.text(title));
+        await tester.ensureVisible(tile);
+        await tester.pumpAndSettle();
+        await tester.tap(tile);
+        await tester.pumpAndSettle();
+        expect(more.hitTestable(), findsNothing);
+
+        if (title == 'О приложении') {
+          final toggle =
+              find.byKey(const ValueKey('orexray-automatic-update-offers'));
+          await tester.ensureVisible(toggle);
+          await tester.tap(toggle);
+          await tester.pump();
+          expect(updates.automaticOffersEnabled, isFalse);
+          final manual = tester.widget<ListTile>(
+            find.byKey(const ValueKey('orexray-check-updates')),
+          );
+          expect(manual.onTap, isNotNull);
+        }
+
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(more.hitTestable(), findsOneWidget);
+        expect(_mobileNavigationBar(tester).selectedIndex, 3);
+      }
       await tester.binding.handlePopRoute();
       await tester.pump();
       expect(_mobileNavigationBar(tester).selectedIndex, 0);

@@ -21,6 +21,7 @@ const orexL10nZh = <String, String>{
   'More': '更多',
   'Settings': '设置',
   'Language': '语言',
+  'Offer app updates': '提示应用更新',
   'Same as system': '跟随系统',
   'Applies to the whole app': '适用于整个应用',
   'Style': '样式',

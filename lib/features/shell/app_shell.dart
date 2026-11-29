@@ -346,7 +346,9 @@ class _AppShellState extends State<AppShell> {
                 canPop: desktop || _index == 0,
                 onPopInvokedWithResult: (didPop, _) {
                   if (desktop || didPop || _index == 0) return;
-                  _selectPage(0);
+                  final isMoreDetail =
+                      _index >= _appsIndex && _index < _moreIndex;
+                  _selectPage(isMoreDetail ? _moreIndex : 0);
                 },
                 child: Stack(
                   fit: StackFit.expand,
