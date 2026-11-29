@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -13,6 +14,23 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('theme-based launcher icon is opt-in and persists', () async {
+    SharedPreferences.setMockInitialValues({});
+    final original = await ThemeController.load();
+    addTearDown(original.dispose);
+    expect(original.launcherIconFollowsTheme, isFalse);
+    await original.setLauncherIconFollowsTheme(true);
+
+    final enabled = await ThemeController.load();
+    addTearDown(enabled.dispose);
+    expect(enabled.launcherIconFollowsTheme, isTrue);
+    await enabled.setLauncherIconFollowsTheme(false);
+
+    final disabled = await ThemeController.load();
+    addTearDown(disabled.dispose);
+    expect(disabled.launcherIconFollowsTheme, isFalse);
+  });
 
   test('classic Orex retains exact original Material styling', () {
     final base = OrexTheme.dark;
@@ -156,7 +174,8 @@ void main() {
     expect(decoded['version'], 1);
     expect(decoded['mascot'], isNull);
     expect((decoded['colors'] as Map)['accent'], '#ffd0d0d0');
-    expect((decoded['glass'] as Map)['opacity'], SimpleThemeProfile.defaultGlassOpacity);
+    expect((decoded['glass'] as Map)['opacity'],
+        SimpleThemeProfile.defaultGlassOpacity);
     expect(portable.contains('mascotPath'), isFalse);
 
     final imported = await controller.importThemeJson(portable);
@@ -164,7 +183,8 @@ void main() {
     expect(controller.themes, hasLength(2));
     expect(controller.selectedId, imported.id);
     expect(controller.colors['accent'], const Color(0xFFD0D0D0));
-    expect(controller.selectedTheme?.glassBlur, SimpleThemeProfile.defaultGlassBlur);
+    expect(controller.selectedTheme?.glassBlur,
+        SimpleThemeProfile.defaultGlassBlur);
     await controller.deleteTheme(originalId);
     expect(controller.themes, hasLength(1));
   });
@@ -245,7 +265,8 @@ void main() {
 
   test('Gray mascot keeps the original squirrel, shell and globe colors',
       () async {
-    final originalData = await rootBundle.load('assets/images/orexray_logo.png');
+    final originalData =
+        await rootBundle.load('assets/images/orexray_logo.png');
     final original = images.decodePng(originalData.buffer.asUint8List(
       originalData.offsetInBytes,
       originalData.lengthInBytes,
@@ -260,7 +281,13 @@ void main() {
       return (pixel.r, pixel.g, pixel.b, pixel.a);
     }
 
-    for (final (x, y) in [(0, 0), (626, 120), (540, 780), (710, 1020), (840, 680)]) {
+    for (final (x, y) in [
+      (0, 0),
+      (626, 120),
+      (540, 780),
+      (710, 1020),
+      (840, 680)
+    ]) {
       expect(rgba(gray, x, y), rgba(original, x, y), reason: '($x, $y)');
     }
     expect(rgba(gray, 100, 150), (83, 66, 53, 255));
@@ -270,18 +297,7 @@ void main() {
 
   test('upgrading the selected Gray preset replaces only its cached mascot',
       () async {
-    final folder = await Directory.systemTemp.createTemp('orex-gray-test');
-    const pathChannel = MethodChannel('plugins.flutter.io/path_provider');
-    final messenger =
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(pathChannel, (call) async {
-      expect(call.method, 'getApplicationSupportDirectory');
-      return folder.path;
-    });
-    addTearDown(() async {
-      messenger.setMockMethodCallHandler(pathChannel, null);
-      await folder.delete(recursive: true);
-    });
+    final folder = await _mockThemeStorage();
 
     final cached = File(
       '${folder.path}${Platform.pathSeparator}orexray_theme_gray_screen_old.png',
@@ -314,11 +330,26 @@ void main() {
     expect(theme.customThemes.single.mascotPath, cached.path);
     expect(await cached.readAsBytes(), [1, 2, 3]);
     expect(images.decodePng(await File(currentPath).readAsBytes()), isNotNull);
-    await theme.ensureDefaultBuiltin();
-    expect(theme.selectedTheme!.mascotPath, currentPath);
+    final reloaded = await ThemeController.load();
+    addTearDown(reloaded.dispose);
+    await reloaded.ensureDefaultBuiltin();
+    expect(reloaded.selectedTheme!.mascotPath, currentPath);
+    expect(reloaded.selectedTheme!.presetRevision, isNotNull);
+    expect(reloaded.colors['background'], const Color(0xFF202020));
+    expect(reloaded.selectedTheme!.glassOpacity, 0.64);
+
+    await File(currentPath).writeAsBytes([1, 2, 3]);
+    await reloaded.ensureDefaultBuiltin();
+    final repaired = reloaded.selectedTheme!.mascotPath;
+    expect(repaired, isNot(currentPath));
+    expect(images.decodePng(await File(repaired).readAsBytes()), isNotNull);
+    await File(repaired).delete();
+    await reloaded.ensureDefaultBuiltin();
+    expect(reloaded.selectedTheme!.mascotPath, isNot(repaired));
   });
 
   test('old built-in colors migrate without modifying user copies', () async {
+    await _mockThemeStorage();
     final oldPreset = SimpleThemeProfile(
       id: 'preset_cabbage',
       name: 'Soft Lime',
@@ -344,11 +375,36 @@ void main() {
     });
     final controller = await ThemeController.load();
     addTearDown(controller.dispose);
+    await controller.ensureDefaultBuiltin();
     expect(controller.selectedTheme!.light, isFalse);
     expect(controller.colors['background'], const Color(0xFF0E140A));
     expect(controller.colors['accent'], const Color(0xFFC9E279));
     expect(controller.customThemes.single.colors['background'],
         const Color(0xFFF0F9D1));
+  });
+
+  test('finishing a built-in refresh does not replace a later selection',
+      () async {
+    final writing = Completer<void>();
+    final continueWrite = Completer<void>();
+    await _mockThemeStorage(beforeReturn: () async {
+      writing.complete();
+      await continueWrite.future;
+    });
+    SharedPreferences.setMockInitialValues({});
+    final theme = await ThemeController.load();
+    addTearDown(theme.dispose);
+
+    final refresh = theme.selectBuiltin(OrexBuiltinPreset.defaultId);
+    await writing.future;
+    final custom = await theme.createTheme('Keep this selection');
+    continueWrite.complete();
+    await refresh;
+
+    expect(theme.selectedId, custom.id);
+    final restored = await ThemeController.load();
+    addTearDown(restored.dispose);
+    expect(restored.selectedId, custom.id);
   });
 
   test('live draft is visible globally, cancel discards it, save persists',
@@ -400,44 +456,14 @@ void main() {
     expect((exported['glass'] as Map)['enabled'], isFalse);
   });
 
-  test('gray builtin preset is migrated without changing user copies',
-      () async {
-    final old = SimpleThemeProfile(
-      id: 'preset_noir', name: 'Monochrome Noir', builtin: true,
-      colors: const {'background': Color(0xFF050506)},
-    );
-    final copy = SimpleThemeProfile(
-      id: 'user_noir', name: 'My Noir',
-      colors: const {'background': Color(0xFF050506)},
-    );
-    SharedPreferences.setMockInitialValues({
-      'orex_ray_simple_themes_v1': jsonEncode([
-        old.toStoredJson(), copy.toStoredJson(),
-      ]),
-      'orex_ray_simple_selected_theme_v1': 'preset_noir',
-    });
-    final theme = await ThemeController.load();
-    addTearDown(theme.dispose);
-    expect(theme.selectedTheme!.name, 'Серая тема Орешка');
-    expect(theme.colors['accent'], const Color(0xFFCB8552));
-    expect(theme.colors['secondary'], const Color(0xFFA46742));
-    expect(theme.colors['background'], const Color(0xFF202020));
-    expect(theme.effectiveGlassEnabled, isTrue);
-    expect(theme.selectedTheme!.glassEnabled, isTrue);
-    expect(theme.selectedTheme!.glassOpacity, 0.64);
-    expect(theme.selectedTheme!.glassBlur, 18);
-    expect(theme.customThemes.single.colors['background'],
-        const Color(0xFF050506));
-  });
-
-  test('custom accents reach Material controls but classic stays unchanged', () {
+  test('custom accents reach Material controls but classic stays unchanged',
+      () {
     const limeAccent = Color(0xFFAACD81);
     final themed = OrexTheme.withColors(Brightness.dark,
         const {'accent': limeAccent, 'border': Color(0xFF516C45)});
     expect(themed.colorScheme.primary, limeAccent);
     expect(themed.listTileTheme.iconColor, limeAccent);
-    expect(themed.chipTheme.selectedColor,
-        limeAccent.withValues(alpha: 0.20));
+    expect(themed.chipTheme.selectedColor, limeAccent.withValues(alpha: 0.20));
     expect(themed.colorScheme.outline, const Color(0xFF516C45));
 
     final classic = OrexTheme.withColors(Brightness.dark, const {});
@@ -445,5 +471,23 @@ void main() {
     expect(classic.filledButtonTheme.style?.backgroundColor?.resolve({}),
         OrexTheme.dark.filledButtonTheme.style?.backgroundColor?.resolve({}));
   });
+}
 
+Future<Directory> _mockThemeStorage({
+  Future<void> Function()? beforeReturn,
+}) async {
+  final folder = await Directory.systemTemp.createTemp('orex-gray-test');
+  const pathChannel = MethodChannel('plugins.flutter.io/path_provider');
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(pathChannel, (call) async {
+    expect(call.method, 'getApplicationSupportDirectory');
+    await beforeReturn?.call();
+    return folder.path;
+  });
+  addTearDown(() async {
+    messenger.setMockMethodCallHandler(pathChannel, null);
+    await folder.delete(recursive: true);
+  });
+  return folder;
 }

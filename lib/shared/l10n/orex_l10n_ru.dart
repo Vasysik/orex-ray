@@ -1,5 +1,7 @@
 /// Russian translations for the English source strings.
 const orexL10nRu = <String, String>{
+  'Match home screen icon to theme': 'Значок на рабочем столе по теме',
+  'Updates when you leave the app': 'Меняется при сворачивании приложения',
   'Confirm the system VPN permission': 'Подтверди системное разрешение VPN',
   'Creating the Android VPN interface…': 'Создаём Android VPN…',
   'Starting the local SOCKS/HTTP proxy…': 'Запускаем локальный SOCKS/HTTP прокси…',

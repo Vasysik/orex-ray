@@ -25,23 +25,43 @@ class OrexBuiltinPreset {
   const OrexBuiltinPreset(this.id);
   final String id;
 
-  static final Map<String, Future<OrexBuiltinPresetPreview?>> _cachedPreviews = {};
+  static final Map<String, Future<OrexBuiltinPresetPreview?>> _cachedPreviews =
+      {};
+  static const manifestPath = 'assets/themes/presets/manifest.json';
+
+  Future<({String revision, String? mascotHash})> loadRevision() async {
+    final manifest = jsonDecode(await rootBundle.loadString(manifestPath));
+    final entry = manifest is Map ? manifest[id] : null;
+    if (entry is! Map ||
+        entry['revision'] is! String ||
+        (entry['mascotHash'] != null && entry['mascotHash'] is! String)) {
+      throw const FormatException('Invalid built-in preset manifest');
+    }
+    return (
+      revision: entry['revision'] as String,
+      mascotHash: entry['mascotHash'] as String?,
+    );
+  }
 
   Future<OrexBuiltinPresetPreview?> loadPreview() =>
       _cachedPreviews.putIfAbsent(id, () async {
         try {
           final data = jsonDecode(await rootBundle.loadString(assetPath));
-          if (data is! Map || data['format'] != 'orexray-theme' ||
+          if (data is! Map ||
+              data['format'] != 'orexray-theme' ||
               data['version'] != 1) {
             return null;
           }
           final name = data['name'];
           final description = data['description'];
-          if (name is! String || name.trim().isEmpty ||
-              description is! String || description.trim().isEmpty) {
+          if (name is! String ||
+              name.trim().isEmpty ||
+              description is! String ||
+              description.trim().isEmpty) {
             return null;
           }
-          final accent = SimpleThemeProfile.parseColors(data['colors'])['accent'];
+          final accent =
+              SimpleThemeProfile.parseColors(data['colors'])['accent'];
           if (accent == null) {
             return null;
           }

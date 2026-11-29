@@ -5,11 +5,14 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.VpnService
 import android.os.Build
@@ -19,6 +22,7 @@ import android.os.ParcelFileDescriptor
 import android.os.ResultReceiver
 import android.os.SystemClock
 import android.util.Log
+import androidx.core.content.ContextCompat
 import go.Seq
 import libv2ray.CoreCallbackHandler
 import libv2ray.CoreController
@@ -120,8 +124,18 @@ class OrexRayVpnService : VpnService(), CoreCallbackHandler {
 
     private val worker = Executors.newSingleThreadScheduledExecutor()
     private val pingWorker = Executors.newSingleThreadScheduledExecutor()
-    private val notificationLargeIcon by lazy {
-        BitmapFactory.decodeResource(resources, R.mipmap.ic_launcher)
+    @Volatile
+    private var notificationThemeIcon = OrexRayThemeIcon.CLASSIC
+    private val notificationIcons = mutableMapOf<OrexRayThemeIcon, Bitmap>()
+    private val themeIconReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            worker.execute {
+                notificationThemeIcon = OrexRayThemeIcon.load(this@OrexRayVpnService)
+                if (!stopping && coreController?.isRunning == true) {
+                    updateRunningNotification(force = true)
+                }
+            }
+        }
     }
     private val secureStore by lazy {
         AndroidSecureStore(applicationContext, AndroidSecureStore.VPN_PREFS_NAME)
@@ -182,6 +196,13 @@ class OrexRayVpnService : VpnService(), CoreCallbackHandler {
 
     override fun onCreate() {
         super.onCreate()
+        ContextCompat.registerReceiver(
+            this,
+            themeIconReceiver,
+            IntentFilter(OrexRayThemeIcon.ACTION_CHANGED),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        notificationThemeIcon = OrexRayThemeIcon.load(this)
         activeService = this
         createNotificationChannel()
         debugInfo("Core service created")
@@ -570,6 +591,7 @@ class OrexRayVpnService : VpnService(), CoreCallbackHandler {
     }
 
     override fun onDestroy() {
+        unregisterReceiver(themeIconReceiver)
         statsTask?.cancel(true)
         watchdogTask?.cancel(true)
         pingTask?.cancel(true)
@@ -1366,6 +1388,7 @@ class OrexRayVpnService : VpnService(), CoreCallbackHandler {
 
     private fun updateNotification(text: String, force: Boolean) {
         val fingerprint = listOf(
+            notificationThemeIcon.name,
             activeTargetName,
             activeMode,
             activeLocalProxyInVpn.toString(),
@@ -1390,6 +1413,12 @@ class OrexRayVpnService : VpnService(), CoreCallbackHandler {
     }
 
     private fun buildNotification(text: String): Notification {
+        val themeIcon = notificationThemeIcon
+        val largeIcon = synchronized(notificationIcons) {
+            notificationIcons.getOrPut(themeIcon) {
+                BitmapFactory.decodeResource(resources, themeIcon.resource)
+            }
+        }
         val openAppIntent = Intent(this, MainActivity::class.java)
         val openPendingIntent = PendingIntent.getActivity(
             this,
@@ -1415,7 +1444,7 @@ class OrexRayVpnService : VpnService(), CoreCallbackHandler {
 
         return builder
             .setSmallIcon(R.drawable.orexray_icon)
-            .setLargeIcon(notificationLargeIcon)
+            .setLargeIcon(largeIcon)
             .setContentTitle("OrexRay · $activeTargetName")
             .setContentText(text)
             .setSubText(

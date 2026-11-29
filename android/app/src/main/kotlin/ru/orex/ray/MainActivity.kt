@@ -2,10 +2,12 @@ package ru.orex.ray
 
 import android.Manifest
 import android.app.Activity
+import android.app.ActivityManager
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.net.Uri
 import android.net.VpnService
@@ -22,6 +24,7 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
+import androidx.lifecycle.Lifecycle
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.Executors
@@ -75,9 +78,46 @@ class MainActivity : FlutterActivity() {
     private val secureStore by lazy { AndroidSecureStore(applicationContext) }
     private val packageWorker = Executors.newFixedThreadPool(2)
     private val mainHandler = Handler(Looper.getMainLooper())
+    private var switcherDescription: ActivityManager.TaskDescription? = null
+    private var switcherIcon: OrexRayThemeIcon? = null
+    private var switcherBitmap: Bitmap? = null
+    private var pendingLauncherIcon: String? = null
 
     @Volatile
     private var activityDestroyed = false
+
+    override fun setTaskDescription(description: ActivityManager.TaskDescription) {
+        // Flutter also sets the task description when it updates the title.
+        switcherDescription = description
+        val icon = switcherIcon
+        if (icon == null) {
+            super.setTaskDescription(description)
+        } else {
+            applySwitcherIcon()
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun applySwitcherIcon() {
+        val description = switcherDescription
+        val label = description?.label ?: applicationInfo.loadLabel(packageManager).toString()
+        val primaryColor = description?.primaryColor ?: 0
+        // HyperOS can ignore a resource ID in Recents. Pass the bitmap so
+        // Android can persist the artwork with the task description.
+        super.setTaskDescription(ActivityManager.TaskDescription(label, switcherBitmap, primaryColor))
+    }
+
+    override fun onStop() {
+        super.onStop()
+        runCatching { applyPendingLauncherIcon() }
+            .onFailure { Log.w(TAG, "Could not change the launcher icon", it) }
+    }
+
+    private fun applyPendingLauncherIcon() {
+        val icon = pendingLauncherIcon ?: return
+        OrexRayThemeIcon.selectLauncher(this, icon)
+        pendingLauncherIcon = null
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -296,6 +336,34 @@ class MainActivity : FlutterActivity() {
                     }
 
                     "status" -> queryVpnState(result)
+                    "setThemeIcon" -> {
+                        runCatching {
+                            val icon = OrexRayThemeIcon.select(this, call.arguments as? String)
+                            if (switcherIcon != icon) {
+                                switcherBitmap = BitmapFactory.decodeResource(resources, icon.resource)
+                                applySwitcherIcon()
+                                switcherIcon = icon
+                            }
+                        }
+                            .onSuccess { result.success(null) }
+                            .onFailure { error ->
+                                Log.w(TAG, "Could not change the app icon", error)
+                                result.error("theme_icon_failed", null, null)
+                            }
+                    }
+                    "setLauncherIcon" -> {
+                        pendingLauncherIcon = (call.arguments as? String).orEmpty()
+                        runCatching {
+                            if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                                applyPendingLauncherIcon()
+                            }
+                        }
+                            .onSuccess { result.success(true) }
+                            .onFailure { error ->
+                                Log.w(TAG, "Could not change the launcher icon", error)
+                                result.error("launcher_icon_failed", null, null)
+                            }
+                    }
                     "setAutoConnectOnBoot" -> {
                         OrexRayStartupStore.setAutoConnectOnBoot(
                             this,

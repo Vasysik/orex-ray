@@ -15,6 +15,13 @@ dist\debug\<version>\OrexRay-<version>-debug.apk
 Это настоящий Flutter debug APK с package id `ru.orex.ray.debug`; release
 `ru.orex.ray` можно держать установленным одновременно.
 
+Для проверки смены ярлыка по теме используйте profile APK: он использует те же
+ярлыки, что и release. Текущий Flutter CLI при `flutter run` ищет обычную
+launcher Activity. Соберите profile APK, запустите его с ярлыка или через
+`adb shell am start -n ru.orex.ray.profile/ru.orex.ray.MainActivity`, затем
+подключите отладчик через `flutter attach`. Обычный `flutter run` использует
+постоянный ярлык OrexRay Debug.
+
 ## Автоматическая подготовка телефона и сбор логов
 
 Самый удобный сценарий:

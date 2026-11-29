@@ -42,6 +42,9 @@ class SquirrelMascot extends StatelessWidget {
   /// Always display the original Orex logo, even if another theme is active.
   final bool forceDefault;
 
+  static int decodeWidth(double size, double devicePixelRatio) =>
+      (size * devicePixelRatio).round().clamp(64, 768).toInt();
+
   @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(size * 0.24);
@@ -53,10 +56,7 @@ class SquirrelMascot extends StatelessWidget {
         ? null
         : Theme.of(context).extension<OrexMascotAppearance>()?.bytes;
     final palette = OrexPalette.of(context);
-    final decodeWidth = (size * MediaQuery.devicePixelRatioOf(context))
-        .round()
-        .clamp(64, 768)
-        .toInt();
+    final cacheWidth = decodeWidth(size, MediaQuery.devicePixelRatioOf(context));
     final mascot = Semantics(
       image: true,
       label: 'The OrexRay squirrel in a hardened nutshell'.tr,
@@ -80,18 +80,18 @@ class SquirrelMascot extends StatelessWidget {
         ),
         clipBehavior: Clip.antiAlias,
         child: bytes != null
-            ? Image.memory(bytes, fit: BoxFit.cover, cacheWidth: decodeWidth)
+            ? Image.memory(bytes, fit: BoxFit.cover, cacheWidth: cacheWidth)
             : selectedPath.isEmpty
             ? Image.asset(
                 'assets/images/orexray_logo.png',
                 fit: BoxFit.cover,
-                cacheWidth: decodeWidth,
+                cacheWidth: cacheWidth,
                 filterQuality: FilterQuality.medium,
               )
             : Image.file(
                 File(selectedPath),
                 fit: BoxFit.cover,
-                cacheWidth: decodeWidth,
+                cacheWidth: cacheWidth,
                 filterQuality: FilterQuality.medium,
                 errorBuilder: (context, error, stack) => Image.asset(
                   'assets/images/orexray_logo.png',

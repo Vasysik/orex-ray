@@ -20,6 +20,8 @@ import '../shared/l10n/orex_l10n.dart';
 import '../shared/widgets/squirrel_mascot.dart';
 import 'orex_ray_app.dart';
 
+const _splashMascotSize = 136.0;
+
 class OrexRayBootstrap extends StatefulWidget {
   const OrexRayBootstrap({super.key});
 
@@ -53,14 +55,67 @@ class _OrexRayBootstrapState extends State<OrexRayBootstrap> {
   late final Future<_BootstrapData> _future = _initialize();
 
   bool _shellPainted = false;
+  Timer? _androidFirstFrameDeadline;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!Platform.isAndroid) return;
+    // Leave the standard Android starting window visible while the themed
+    // Flutter mascot is prepared. Avoid presenting the classic fallback first.
+    WidgetsBinding.instance.deferFirstFrame();
+    _androidFirstFrameDeadline = Timer(
+      const Duration(milliseconds: 400),
+      _allowAndroidFirstFrame,
+    );
+    unawaited(_prepareAndroidFirstFrame());
+  }
+
+  Future<void> _prepareAndroidFirstFrame() async {
+    try {
+      final theme = await _themeFuture;
+      if (!mounted || theme.mascotPath.isEmpty) return;
+      final cacheWidth = SquirrelMascot.decodeWidth(
+        _splashMascotSize,
+        View.of(context).devicePixelRatio,
+      );
+      await precacheImage(
+        ResizeImage.resizeIfNeeded(
+          cacheWidth,
+          null,
+          FileImage(File(theme.mascotPath)),
+        ),
+        context,
+        onError: (error, _) {
+          debugPrint('Could not preload the splash mascot: ${error.runtimeType}');
+        },
+      );
+    } on Object catch (error) {
+      debugPrint('Could not prepare the Android first frame: ${error.runtimeType}');
+    } finally {
+      _allowAndroidFirstFrame();
+    }
+  }
+
+  void _allowAndroidFirstFrame() {
+    if (_androidFirstFrameDeadline == null) return;
+    _androidFirstFrameDeadline!.cancel();
+    _androidFirstFrameDeadline = null;
+    WidgetsBinding.instance.allowFirstFrame();
+  }
+
+  @override
+  void dispose() {
+    _allowAndroidFirstFrame();
+    super.dispose();
+  }
 
   Future<ThemeController> _loadTheme() async {
     final theme = await ThemeController.load();
     try {
       await theme.ensureDefaultBuiltin();
-    } on Object {
-      // A missing preset asset must never block startup; the palette
-      // fallbacks keep the app fully usable.
+    } on Object catch (error) {
+      debugPrint('Could not refresh the built-in theme: ${error.runtimeType}');
     }
     return theme;
   }
@@ -114,14 +169,14 @@ class _OrexRayBootstrapState extends State<OrexRayBootstrap> {
       future: _versionFuture,
       builder: (context, versionSnapshot) => FutureBuilder<ThemeController>(
         future: _themeFuture,
-        builder: (context, themeSnapshot) =>
-            FutureBuilder<_BootstrapData>(
+        builder: (context, themeSnapshot) => FutureBuilder<_BootstrapData>(
           future: _future,
           builder: (context, snapshot) {
             final splash = _BootstrapApp(
               theme: themeSnapshot.data,
               child: OrexRaySplashScreen(
                 appVersion: versionSnapshot.data ?? OrexAppVersion.fallback,
+                showMascot: !Platform.isAndroid || themeSnapshot.hasData,
               ),
             );
             if (snapshot.hasError) {
@@ -202,14 +257,17 @@ class _BootstrapApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final activeTheme = theme?.activeTheme;
-    final brightness = activeTheme?.light == true
-        ? Brightness.light
-        : Brightness.dark;
+    final brightness =
+        activeTheme?.light == true ? Brightness.light : Brightness.dark;
     final colors = theme?.colors ?? fallbackColors;
     return MaterialApp(
       debugShowCheckedModeBanner: false,
+      themeAnimationDuration: Duration.zero,
       theme: OrexTheme.withColors(brightness, colors).copyWith(
-        extensions: [OrexPalette.resolve(brightness, colors)],
+        extensions: [
+          OrexPalette.resolve(brightness, colors),
+          OrexMascotAppearance(filePath: theme?.mascotPath ?? ''),
+        ],
       ),
       home: child,
       locale: OrexL10n.instanceOrNull?.locale,
@@ -227,9 +285,11 @@ class OrexRaySplashScreen extends StatelessWidget {
   const OrexRaySplashScreen({
     super.key,
     this.appVersion = OrexAppVersion.fallback,
+    this.showMascot = true,
   });
 
   final OrexAppVersion appVersion;
+  final bool showMascot;
 
   @override
   Widget build(BuildContext context) {
@@ -242,7 +302,13 @@ class OrexRaySplashScreen extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const SquirrelMascot(size: 136, caption: 'OrexRay'),
+                Visibility.maintain(
+                  visible: showMascot,
+                  child: const SquirrelMascot(
+                    size: _splashMascotSize,
+                    caption: 'OrexRay',
+                  ),
+                ),
                 const SizedBox(height: 14),
                 Text(
                   'Guarding the squirrel\'s route'.tr,

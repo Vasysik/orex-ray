@@ -1,5 +1,7 @@
 // Partial catalog. Missing strings use the English source.
 const orexL10nAr = <String, String>{
+  'Match home screen icon to theme': 'مطابقة أيقونة الشاشة الرئيسية مع السمة',
+  'Updates when you leave the app': 'تُحدَّث عند مغادرة التطبيق',
   'Home': 'الرئيسية',
   'Profiles': 'ملفات الاتصال',
   'Connection': 'الاتصال',
