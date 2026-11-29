@@ -12,8 +12,8 @@
 
 <p>
   <img src="docs/screenshots/android-home.png" width="230" alt="Главный экран OrexRay">
-  <img src="docs/screenshots/android-profiles.png" width="230" alt="Профили">
-  <img src="docs/screenshots/android-appearance.png" width="230" alt="Темы">
+  <img src="docs/screenshots/android-profiles.png" width="230" alt="Список профилей с демонстрационными серверами">
+  <img src="docs/screenshots/android-appearance.png" width="230" alt="Встроенные темы и настройка языка">
 </p>
 <p>
   <img src="docs/screenshots/android-tablet-home.png" width="700" alt="OrexRay на планшете в ландшафтной ориентации">

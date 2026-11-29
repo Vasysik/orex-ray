@@ -12,8 +12,8 @@ warm, glassy interface with a squirrel.
 
 <p>
   <img src="docs/screenshots/android-home.png" width="230" alt="OrexRay home screen">
-  <img src="docs/screenshots/android-profiles.png" width="230" alt="Profiles">
-  <img src="docs/screenshots/android-appearance.png" width="230" alt="Themes">
+  <img src="docs/screenshots/android-profiles.png" width="230" alt="Android profile list with demo servers">
+  <img src="docs/screenshots/android-appearance.png" width="230" alt="Built-in themes and language settings">
 </p>
 <p>
   <img src="docs/screenshots/android-tablet-home.png" width="700" alt="OrexRay on a tablet in landscape">
