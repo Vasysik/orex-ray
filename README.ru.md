@@ -11,13 +11,24 @@
 [English](README.md) · **Русский** · [Changelog](CHANGELOG.md)
 
 <p>
-  <img src="docs/screenshots/android-home.png" width="230" alt="Главный экран OrexRay">
+  <img src="docs/screenshots/android-home.png" width="230" alt="Подключение Android VPN с живыми показателями трафика и задержки">
   <img src="docs/screenshots/android-profiles.png" width="230" alt="Список профилей с демонстрационными серверами">
   <img src="docs/screenshots/android-appearance.png" width="230" alt="Встроенные темы и настройка языка">
 </p>
 <p>
-  <img src="docs/screenshots/android-tablet-home.png" width="700" alt="OrexRay на планшете в ландшафтной ориентации">
+  <img src="docs/screenshots/android-tablet-home.png" width="700" alt="Подключение Android VPN в планшетной раскладке">
 </p>
+
+## Скриншоты Windows
+
+<p>
+  <img src="docs/screenshots/windows-connected.png" width="860" alt="Экран подключения Windows с примерами скорости загрузки, отдачи, трафика и задержки">
+</p>
+<p>
+  <img src="docs/screenshots/windows-profiles.png" width="860" alt="Список профилей Windows с демонстрационными серверами">
+</p>
+
+На кадрах Windows показаны демонстрационные профили и счётчики.
 
 ## Почему OrexRay
 
