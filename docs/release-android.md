@@ -59,7 +59,7 @@ dist\release\<x.y.z+n>\
 ```
 
 У обновлений должны сохраняться package id и certificate SHA-256, а
-`versionCode` из `pubspec.yaml` должен расти.
+Номер сборки в `VERSION` должен расти для каждого стабильного выпуска.
 
 ## Smoke-checklist
 

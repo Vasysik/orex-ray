@@ -20,20 +20,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 
-function Get-OrexRayRelease {
-  $VersionMatch = [regex]::Match(
-    (Get-Content (Join-Path $RepoRoot 'pubspec.yaml') -Raw),
-    '(?m)^version:\s*(\d+)\.(\d+)\.(\d+)\+(\d+)\s*$'
-  )
-  if (-not $VersionMatch.Success) {
-    throw 'pubspec.yaml must contain version: X.Y.Z+N'
-  }
-  return '{0}.{1}.{2}+{3}' -f `
-    $VersionMatch.Groups[1].Value, `
-    $VersionMatch.Groups[2].Value, `
-    $VersionMatch.Groups[3].Value, `
-    $VersionMatch.Groups[4].Value
-}
+. (Join-Path $PSScriptRoot 'release_version.ps1')
 
 if ($PrepareDebug) {
   Write-Host '=== Building OrexRay Android debug ===' -ForegroundColor Cyan
@@ -91,7 +78,7 @@ function Get-PackageProcesses {
 }
 
 if ($PrepareDebug) {
-  $Release = Get-OrexRayRelease
+  $Release = (Get-OrexRayVersion).Label
   $DebugApk = Join-Path $RepoRoot "dist\debug\$Release\OrexRay-$Release-debug.apk"
   if (-not (Test-Path $DebugApk)) {
     throw "Debug APK not found after build: $DebugApk"

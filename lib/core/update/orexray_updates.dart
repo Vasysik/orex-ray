@@ -13,7 +13,7 @@ import '../app_version.dart';
 import '../../shared/l10n/orex_l10n.dart';
 
 /// Only enable this in local test builds. It does not fabricate a GitHub release.
-/// flutter run --profile --dart-define=OREXRAY_UPDATE_TEST_SAME_VERSION=true
+/// flutter build apk --profile --dart-define=OREXRAY_UPDATE_TEST_SAME_VERSION=true
 const bool orexrayUpdateTestSameVersion = bool.fromEnvironment(
   'OREXRAY_UPDATE_TEST_SAME_VERSION', defaultValue: false,
 );
@@ -63,7 +63,7 @@ class OrexRayRelease {
   }
 
   static OrexRayRelease? parse(Map<String, dynamic> json, String suffix) {
-    if (json['draft'] == true) return null;
+    if (json['draft'] == true || json['prerelease'] == true) return null;
     final tag = json['tag_name'];
     if (tag is! String || tagPattern.firstMatch(tag) == null) return null;
     final match = tagPattern.firstMatch(tag)!;

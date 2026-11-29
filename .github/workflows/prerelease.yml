@@ -1,0 +1,57 @@
+name: Prepare release candidate
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    if: github.ref == 'refs/heads/dev'
+    runs-on: windows-latest
+    timeout-minutes: 75
+    environment: prerelease
+    steps:
+      - name: Checkout the selected dev commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Setup Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: '3.44.4'
+          channel: stable
+          cache: true
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          choco install innosetup --yes --no-progress
+          if ($LASTEXITCODE -ne 0) { throw 'Could not install Inno Setup' }
+      - name: Package the release candidate
+        shell: pwsh
+        env:
+          RC_ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          OREX_ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          OREX_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          OREX_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          $keyFile = Join-Path $env:RUNNER_TEMP 'orexray-rc.jks'
+          try {
+            if (!$env:RC_ANDROID_KEYSTORE_BASE64 -or !$env:OREX_ANDROID_STORE_PASSWORD -or
+                !$env:OREX_ANDROID_KEY_ALIAS -or !$env:OREX_ANDROID_KEY_PASSWORD) {
+              throw 'The prerelease environment is missing Android signing secrets'
+            }
+            [IO.File]::WriteAllBytes($keyFile, [Convert]::FromBase64String($env:RC_ANDROID_KEYSTORE_BASE64))
+            Remove-Item Env:RC_ANDROID_KEYSTORE_BASE64
+            $env:OREX_ANDROID_STORE_FILE = $keyFile
+            & ./tool/build_release.ps1 -CandidateNumber $env:GITHUB_RUN_NUMBER
+          } finally {
+            if (Test-Path -LiteralPath $keyFile) { Remove-Item -LiteralPath $keyFile }
+          }
+      - name: Upload installers and SHA-256 manifest
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: orexray-rc-${{ github.sha }}-${{ github.run_attempt }}
+          path: dist/rc/*/*
+          if-no-files-found: error

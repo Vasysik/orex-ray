@@ -1,6 +1,10 @@
 # OrexRay: debug and release builds
 
-Единственный источник версии — `version:` в `pubspec.yaml`. Общая логика сборки
+Номер следующей стабильной версии хранится в файле `VERSION` в формате
+`X.Y.Z+N`. Меняйте только этот файл. Скрипты и CI передают версию Flutter
+через `--build-name` и `--build-number`. Прямой вызов Flutter подходит для
+локальной разработки. Для артефакта с номером из `VERSION` используйте скрипты
+или укажите эти флаги при прямом вызове. Общая логика сборки
 находится в `tool\build_channel.ps1`; `build_debug.ps1` и `build_release.ps1`
 только выбирают режим.
 
@@ -8,11 +12,15 @@
 
 ```powershell
 flutter pub get
+dart run tool/check_preset_manifest.dart
 flutter analyze --no-pub
 flutter test --no-pub
 ```
 
 Его можно пропустить только осознанно через `-SkipChecks`.
+После правки встроенного пресета обновите манифест командой
+`dart run tool/check_preset_manifest.dart --update`. Ревизия вычисляется
+из содержимого пресета, поэтому ручной номер для каждой темы не требуется.
 
 ## Debug
 
@@ -32,6 +40,27 @@ Debug — настоящий Flutter debug build. Android получает packa
 упаковывается целым runner-каталогом вместе с pinned Xray Core.
 
 ## Release
+
+### Release candidate from dev
+
+Ручной workflow **Prepare release candidate** собирает выбранный коммит
+`dev` и прикрепляет APK, Windows-установщик и `SHA256SUMS.txt` к запуску
+Actions. Чтобы запускать workflow вручную, держите его на ветке GitHub по
+умолчанию и выбирайте `dev` в **Run workflow**. Ограничьте GitHub environment
+`prerelease` веткой `dev` и задайте секреты `ANDROID_KEYSTORE_BASE64`,
+`ANDROID_STORE_PASSWORD`, `ANDROID_KEY_ALIAS` и `ANDROID_KEY_PASSWORD`.
+
+Номер запуска Actions даёт имя кандидата, например `0.7.1-rc.21`.
+Нативный номер сборки берётся из `VERSION`, поэтому каждый кандидат 0.7.1
+проверяет тот же путь обновления и ту же подпись, что и стабильный `+14`.
+Локальная команда: `./tool/build_release.ps1 -CandidateNumber 21`.
+Артефакты попадают в `dist/rc/0.7.1-rc.21`. Кандидаты раздаются вручную.
+При выходе стабильного релиза тестеры устанавливают его вручную: апдейтер
+пропускает сборку с тем же номером, что и у установленного кандидата.
+Если публикуете кандидата в GitHub Releases, используйте тег `X.Y.Z-rc.N`
+и отметку prerelease. Числовой тег зарезервирован для стабильного выпуска.
+
+### Local release build
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tool\build_release.ps1
