@@ -115,32 +115,14 @@ class _AppsScreenState extends State<AppsScreen> {
                           onChanged: (value) => setState(() => _query = value),
                         ),
                         const SizedBox(height: 10),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            FilterChip(
-                              selected: widget.controller.showSystemApps,
-                              avatar: const Icon(
-                                Icons.settings_suggest_rounded,
-                                size: 18,
-                              ),
-                              label: Text('System components'.tr),
-                              onSelected: (value) => unawaited(
-                                widget.controller.setShowSystemApps(value),
-                              ),
-                            ),
-                            FilterChip(
-                              selected: _selectedOnly,
-                              avatar: const Icon(
-                                Icons.check_circle_outline_rounded,
-                                size: 18,
-                              ),
-                              label: Text('Selected only'.tr),
-                              onSelected: (value) =>
-                                  setState(() => _selectedOnly = value),
-                            ),
-                          ],
+                        AppListFilters(
+                          showSystemApps: widget.controller.showSystemApps,
+                          selectedOnly: _selectedOnly,
+                          onShowSystemApps: (value) => unawaited(
+                            widget.controller.setShowSystemApps(value),
+                          ),
+                          onSelectedOnly: (value) =>
+                              setState(() => _selectedOnly = value),
                         ),
                       ],
                     ),
@@ -246,6 +228,86 @@ class _AppsScreenState extends State<AppsScreen> {
         );
       },
     );
+  }
+}
+
+class AppListFilters extends StatelessWidget {
+  const AppListFilters({
+    super.key,
+    required this.showSystemApps,
+    required this.selectedOnly,
+    required this.onShowSystemApps,
+    required this.onSelectedOnly,
+  });
+
+  final bool showSystemApps;
+  final bool selectedOnly;
+  final ValueChanged<bool> onShowSystemApps;
+  final ValueChanged<bool> onSelectedOnly;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = OrexPalette.of(context);
+    final surface = Color.alphaBlend(
+      palette.surface,
+      palette.background.withValues(alpha: 1),
+    );
+    Widget chip(String label, bool selected, ValueChanged<bool> onSelected) {
+      final background = selected
+          ? Color.alphaBlend(palette.accent.withValues(alpha: 0.18), surface)
+          : surface;
+      return FilterChip(
+        label: Text(label),
+        selected: selected,
+        onSelected: onSelected,
+        showCheckmark: false,
+        materialTapTargetSize: MaterialTapTargetSize.padded,
+        visualDensity: const VisualDensity(horizontal: -2),
+        padding: EdgeInsets.zero,
+        labelPadding: const EdgeInsets.symmetric(horizontal: 9),
+        color: WidgetStatePropertyAll(background),
+        surfaceTintColor: Colors.transparent,
+        side: WidgetStateBorderSide.resolveWith(
+          (states) => BorderSide(
+            color: selected ||
+                    states.contains(WidgetState.focused) ||
+                    states.contains(WidgetState.hovered)
+                ? palette.accent
+                : palette.border,
+          ),
+        ),
+        labelStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
+              color: _readableText(palette.text, background),
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            ),
+      );
+    }
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Flexible(
+          flex: 6,
+          child: chip('System components'.tr, showSystemApps, onShowSystemApps),
+        ),
+        const SizedBox(width: 8),
+        Flexible(
+          flex: 5,
+          child: chip('Selected only'.tr, selectedOnly, onSelectedOnly),
+        ),
+      ],
+    );
+  }
+
+  static Color _readableText(Color preferred, Color background) {
+    final luminance = background.computeLuminance();
+    final textLuminance =
+        Color.alphaBlend(preferred, background).computeLuminance();
+    final contrast = textLuminance > luminance
+        ? (textLuminance + 0.05) / (luminance + 0.05)
+        : (luminance + 0.05) / (textLuminance + 0.05);
+    if (contrast >= 4.5) return preferred;
+    return luminance > 0.179 ? Colors.black : Colors.white;
   }
 }
 
