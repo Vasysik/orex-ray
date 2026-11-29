@@ -10,20 +10,10 @@ warm, glassy interface with a squirrel.
 
 **English** · [Русский](README.ru.md) · [Changelog](CHANGELOG.md)
 
-<p>
-  <img src="docs/screenshots/android-home.png" width="230" alt="Android VPN connected with live traffic and latency">
-  <img src="docs/screenshots/android-profiles.png" width="230" alt="Android profile list">
-  <img src="docs/screenshots/android-appearance.png" width="230" alt="Built-in themes and language settings">
-</p>
-<p>
-  <img src="docs/screenshots/android-tablet-home.png" width="700" alt="Active Android VPN in the landscape tablet layout">
-</p>
-
-<p>
-  <img src="docs/screenshots/windows-connected.png" width="860" alt="Windows connection dashboard showing speed, traffic and latency">
-</p>
-<p>
-  <img src="docs/screenshots/windows-profiles.png" width="860" alt="Windows profile list">
+<p align="center">
+  <img src="docs/screenshots/android-home.png" width="31%" alt="Android VPN connected with live traffic and latency">
+  <img src="docs/screenshots/android-profiles.png" width="31%" alt="Android profile list">
+  <img src="docs/screenshots/android-appearance.png" width="31%" alt="Built-in themes and language settings">
 </p>
 
 ## Why OrexRay

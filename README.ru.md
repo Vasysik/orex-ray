@@ -10,20 +10,10 @@
 
 [English](README.md) · **Русский** · [Changelog](CHANGELOG.md)
 
-<p>
-  <img src="docs/screenshots/android-home.png" width="230" alt="Подключение Android VPN с живыми показателями трафика и задержки">
-  <img src="docs/screenshots/android-profiles.png" width="230" alt="Список профилей Android">
-  <img src="docs/screenshots/android-appearance.png" width="230" alt="Встроенные темы и настройка языка">
-</p>
-<p>
-  <img src="docs/screenshots/android-tablet-home.png" width="700" alt="Подключение Android VPN в планшетной раскладке">
-</p>
-
-<p>
-  <img src="docs/screenshots/windows-connected.png" width="860" alt="Экран подключения Windows со скоростью, трафиком и задержкой">
-</p>
-<p>
-  <img src="docs/screenshots/windows-profiles.png" width="860" alt="Список профилей Windows">
+<p align="center">
+  <img src="docs/screenshots/android-home.png" width="31%" alt="Подключение Android VPN с живыми показателями трафика и задержки">
+  <img src="docs/screenshots/android-profiles.png" width="31%" alt="Список профилей Android">
+  <img src="docs/screenshots/android-appearance.png" width="31%" alt="Встроенные темы и настройка языка">
 </p>
 
 ## Почему OrexRay
