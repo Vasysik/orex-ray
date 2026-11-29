@@ -12,23 +12,19 @@ warm, glassy interface with a squirrel.
 
 <p>
   <img src="docs/screenshots/android-home.png" width="230" alt="Android VPN connected with live traffic and latency">
-  <img src="docs/screenshots/android-profiles.png" width="230" alt="Android profile list with demo servers">
+  <img src="docs/screenshots/android-profiles.png" width="230" alt="Android profile list">
   <img src="docs/screenshots/android-appearance.png" width="230" alt="Built-in themes and language settings">
 </p>
 <p>
   <img src="docs/screenshots/android-tablet-home.png" width="700" alt="Active Android VPN in the landscape tablet layout">
 </p>
 
-## Windows screenshots
-
 <p>
-  <img src="docs/screenshots/windows-connected.png" width="860" alt="Windows connection dashboard with sample download speed, upload speed, traffic and latency">
+  <img src="docs/screenshots/windows-connected.png" width="860" alt="Windows connection dashboard showing speed, traffic and latency">
 </p>
 <p>
-  <img src="docs/screenshots/windows-profiles.png" width="860" alt="Windows profile list with demo servers">
+  <img src="docs/screenshots/windows-profiles.png" width="860" alt="Windows profile list">
 </p>
-
-The Windows screenshots show demo profiles and sample counters.
 
 ## Why OrexRay
 
