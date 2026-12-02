@@ -212,14 +212,19 @@ class ConnectionSettingsController extends ChangeNotifier {
 
   static Future<ConnectionSettingsController> load({
     String? operatingSystem,
+    bool windowsLocalProxyOnly = false,
   }) async {
     final preferences = await SharedPreferences.getInstance();
     final platform = operatingSystem ?? Platform.operatingSystem;
-    final supportedModes = supportedModesFor(platform);
+    final supportedModes = windowsLocalProxyOnly
+        ? const {ConnectionMode.localProxy}
+        : supportedModesFor(platform);
     final stored = ConnectionMode.fromStorageValue(
       preferences.getString(_modeKey),
     );
-    final fallback = defaultModeFor(platform);
+    final fallback = windowsLocalProxyOnly
+        ? ConnectionMode.localProxy
+        : defaultModeFor(platform);
     final mode =
         stored != null && supportedModes.contains(stored) ? stored : fallback;
     final storedLatencyProbePreset = LatencyProbePreset.fromStorageValue(
@@ -238,9 +243,10 @@ class ConnectionSettingsController extends ChangeNotifier {
       preferences: preferences,
       supportedModes: supportedModes,
       mode: mode,
-      socksPort:
-          _validPort(preferences.getInt(_socksPortKey)) ?? defaultSocksPort,
-      httpPort: _validPort(preferences.getInt(_httpPortKey)) ?? defaultHttpPort,
+      socksPort: _validPort(preferences.getInt(_socksPortKey)) ??
+          (windowsLocalProxyOnly ? 21808 : defaultSocksPort),
+      httpPort: _validPort(preferences.getInt(_httpPortKey)) ??
+          (windowsLocalProxyOnly ? 21809 : defaultHttpPort),
       mtu: _validMtu(preferences.getInt(_mtuKey)) ?? defaultMtu,
       allowLan: preferences.getBool(_allowLanKey) ?? false,
       localProxyInVpn: preferences.getBool(_localProxyInVpnKey) ?? true,

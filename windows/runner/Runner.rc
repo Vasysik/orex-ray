@@ -99,12 +99,17 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "Orex" "\0"
+#ifdef OREXRAY_DEBUG_RUNNER
+            VALUE "FileDescription", "OrexRay Dev" "\0"
+            VALUE "ProductName", "OrexRay Dev" "\0"
+#else
             VALUE "FileDescription", "OrexRay" "\0"
+            VALUE "ProductName", "OrexRay" "\0"
+#endif
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "OrexRay" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 Orex. All rights reserved." "\0"
             VALUE "OriginalFilename", "orex_ray.exe" "\0"
-            VALUE "ProductName", "OrexRay" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

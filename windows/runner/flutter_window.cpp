@@ -39,7 +39,11 @@ constexpr UINT_PTR kInitialForegroundTimerId = 7705;
 constexpr UINT kExitFallbackTimeoutMs = 15000;
 constexpr UINT kUpdateExitFallbackTimeoutMs = 4000;
 constexpr UINT kInitialForegroundHoldMs = 350;
+#ifdef OREXRAY_DEBUG_RUNNER
+constexpr wchar_t kWindowPlacementRegistryPath[] = L"Software\\OrexRay Dev";
+#else
 constexpr wchar_t kWindowPlacementRegistryPath[] = L"Software\\OrexRay";
+#endif
 constexpr wchar_t kWindowPlacementRegistryValue[] = L"WindowPlacementV1";
 constexpr DWORD kWindowPlacementVersion = 1;
 constexpr LONG kMinimumWindowWidthDip = 480;
@@ -205,7 +209,11 @@ std::wstring ModulePath() {
 
 constexpr wchar_t kStartupRegistryPath[] =
     L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+#ifdef OREXRAY_DEBUG_RUNNER
+constexpr wchar_t kStartupValueName[] = L"OrexRay Dev";
+#else
 constexpr wchar_t kStartupValueName[] = L"OrexRay";
+#endif
 
 bool SetStartupEnabled(bool enabled) {
   HKEY key = nullptr;

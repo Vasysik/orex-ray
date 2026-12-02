@@ -37,7 +37,11 @@ powershell -ExecutionPolicy Bypass -File tool\build_debug.ps1 -Platform windows
 
 Debug — настоящий Flutter debug build. Android получает package id
 `ru.orex.ray.debug` и может быть установлен рядом с release. Windows debug
-упаковывается целым runner-каталогом вместе с pinned Xray Core.
+упаковывается целым runner-каталогом вместе с pinned Xray Core. Распакуйте
+приложение в отдельный каталог и запустите `orex_ray.exe`. Окно **OrexRay Dev**
+может работать рядом с релизом и хранит свои профили и настройки отдельно.
+В debug доступен локальный прокси с портами SOCKS5 21808 и HTTP 21809 по
+умолчанию. Системный прокси и VPN/TUN проверяйте отдельно на релизной сборке.
 
 ## Release
 

@@ -34,7 +34,9 @@ class WindowsXrayEngine implements
     XrayCoreManager? coreManager,
     XrayConfigBuilder? configBuilder,
     WindowsSystemProxyController? systemProxyController,
+    bool localProxyOnly = false,
   })  : _settings = settings,
+        _localProxyOnly = localProxyOnly,
         _activeStatsIntervalSeconds = settings.statsIntervalSeconds,
         _coreManager = coreManager ?? XrayCoreManager(appVersion: appVersion),
         _configBuilder = configBuilder ?? const XrayConfigBuilder(),
@@ -46,7 +48,8 @@ class WindowsXrayEngine implements
         ) {
     // If the app or PC stopped while OrexRay owned the Windows proxy setting,
     // restore the user's previous state as soon as the app starts again.
-    _proxyRecovery = _systemProxy.recoverIfNeeded();
+    _proxyRecovery =
+        _localProxyOnly ? Future<void>.value() : _systemProxy.recoverIfNeeded();
   }
 
   static const _minimalProxyBypass = '<local>;localhost;127.*';
@@ -72,6 +75,7 @@ class WindowsXrayEngine implements
   ];
 
   final ConnectionSettingsController _settings;
+  final bool _localProxyOnly;
   final XrayCoreManager _coreManager;
   final XrayConfigBuilder _configBuilder;
   final WindowsSystemProxyController _systemProxy;
@@ -120,11 +124,13 @@ class WindowsXrayEngine implements
   Stream<TunnelSnapshot> get snapshots => _snapshots.stream;
 
   @override
-  Set<ConnectionMode> get supportedModes => const {
-        ConnectionMode.systemProxy,
-        ConnectionMode.vpnTun,
-        ConnectionMode.localProxy,
-      };
+  Set<ConnectionMode> get supportedModes => _localProxyOnly
+      ? const {ConnectionMode.localProxy}
+      : const {
+          ConnectionMode.systemProxy,
+          ConnectionMode.vpnTun,
+          ConnectionMode.localProxy,
+        };
 
   void _emit(TunnelSnapshot snapshot) {
     _current = snapshot;

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -135,7 +136,9 @@ class _OrexRayBootstrapState extends State<OrexRayBootstrap> {
     final results = await Future.wait<Object>([
       _themeFuture,
       ProfilesController.load(latencyProbe: latencyProbe),
-      ConnectionSettingsController.load(),
+      ConnectionSettingsController.load(
+        windowsLocalProxyOnly: kDebugMode && Platform.isWindows,
+      ),
       AppRoutingController.load(),
       _versionFuture,
       geoDataFuture,
