@@ -271,9 +271,7 @@ class _ModeSelector extends StatelessWidget {
   Widget build(BuildContext context) {
     final modes = tunnel.supportedModes.toList(growable: false);
     if (modes.length < 2) return const SizedBox.shrink();
-    final activeMode = tunnel.mode;
-    final descriptionModes =
-        modes.contains(activeMode) ? modes : [...modes, activeMode];
+    final description = tunnel.mode.description;
 
     return GlassPanel(
       staticBackdrop: Theme.of(context).platform == TargetPlatform.android,
@@ -310,7 +308,9 @@ class _ModeSelector extends StatelessWidget {
                     value: mode,
                     icon: Icon(
                       _modeIcon(mode),
-                      color: tunnel.mode == mode ? OrexPalette.of(context).accent : null,
+                      color: tunnel.mode == mode
+                          ? OrexPalette.of(context).accent
+                          : null,
                       size: 20,
                     ),
                     label: Text(mode.shortTitle),
@@ -339,7 +339,9 @@ class _ModeSelector extends StatelessWidget {
                 }),
                 backgroundColor: WidgetStateProperty.resolveWith((states) {
                   if (states.contains(WidgetState.selected)) {
-                    return OrexPalette.of(context).accent.withValues(alpha: 0.24);
+                    return OrexPalette.of(context)
+                        .accent
+                        .withValues(alpha: 0.24);
                   }
                   return Theme.of(context)
                       .colorScheme
@@ -360,16 +362,15 @@ class _ModeSelector extends StatelessWidget {
           const SizedBox(height: 9),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6),
-            // Reserve enough height for every description at this width and
-            // text scale so switching modes leaves the rest of Home in place.
-            child: IndexedStack(
-              index: descriptionModes.indexOf(activeMode),
-              alignment: AlignmentDirectional.topStart,
-              children: [
-                for (final mode in descriptionModes)
-                  Text(mode.description,
-                      style: Theme.of(context).textTheme.bodySmall),
-              ],
+            child: Tooltip(
+              message: description,
+              excludeFromSemantics: true,
+              child: Text(
+                description,
+                style: Theme.of(context).textTheme.bodySmall,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ),
         ],

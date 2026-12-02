@@ -18,7 +18,8 @@ import 'package:orex_ray/shared/widgets/squirrel_mascot.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  testWidgets('route description keeps the home layout steady', (tester) async {
+  testWidgets('route description stays on one line and keeps Home steady',
+      (tester) async {
     SharedPreferences.setMockInitialValues({});
     final profiles = await ProfilesController.load();
     final settings = await ConnectionSettingsController.load(
@@ -52,6 +53,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(tunnel.mode, ConnectionMode.localProxy);
     expect(tester.getTopLeft(belowSelector).dy, before);
+    final description = ConnectionMode.localProxy.description;
+    final text = tester.widget<Text>(find.text(description));
+    expect(text.maxLines, 1);
+    expect(text.overflow, TextOverflow.ellipsis);
+    expect(
+      find.ancestor(
+        of: find.text(description),
+        matching: find.byTooltip(description),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets(
