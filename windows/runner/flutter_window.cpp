@@ -697,14 +697,17 @@ Microsoft::WRL::ComPtr<IShellLinkW> LoadOrexRayShortcut(
 }
 
 bool SaveShortcutIcon(IShellLinkW* link, const std::filesystem::path& path,
-                      const std::wstring& icon) {
+                      const std::wstring& icon,
+                      LONG change_event = SHCNE_UPDATEITEM) {
   Microsoft::WRL::ComPtr<IPersistFile> file;
   if (FAILED(link->SetIconLocation(icon.c_str(), 0)) ||
       FAILED(link->QueryInterface(IID_PPV_ARGS(file.GetAddressOf()))) ||
       FAILED(file->Save(path.c_str(), TRUE))) {
     return false;
   }
-  SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW, path.c_str(), nullptr);
+  // Start delivering the change now instead of waiting for the shell's batch.
+  SHChangeNotify(change_event, SHCNF_PATHW | SHCNF_FLUSHNOWAIT,
+                 path.c_str(), nullptr);
   return true;
 }
 
@@ -732,7 +735,7 @@ void UpdateOrexRayShortcuts(const std::wstring& themed_icon) {
       std::error_code error;
       if (!std::filesystem::exists(user_path, error) && !error) {
         std::filesystem::create_directories(user_path.parent_path(), error);
-        if (!error) SaveShortcutIcon(link.Get(), user_path, icon);
+        if (!error) SaveShortcutIcon(link.Get(), user_path, icon, SHCNE_CREATE);
       }
     }
   }
