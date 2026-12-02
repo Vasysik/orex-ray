@@ -7,11 +7,13 @@
 
 #include <shellapi.h>
 #include <shlobj.h>
+#include <wrl/client.h>
 
 #include <algorithm>
 #include <cstdint>
 #include <chrono>
 #include <cstring>
+#include <filesystem>
 #include <limits>
 #include <mutex>
 #include <thread>
@@ -676,6 +678,78 @@ std::wstring KnownFolderPath(REFKNOWNFOLDERID folder_id) {
   return path;
 }
 
+Microsoft::WRL::ComPtr<IShellLinkW> LoadOrexRayShortcut(
+    const std::filesystem::path& path, const std::wstring& executable) {
+  Microsoft::WRL::ComPtr<IShellLinkW> link;
+  Microsoft::WRL::ComPtr<IPersistFile> file;
+  if (FAILED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER,
+                              IID_PPV_ARGS(link.GetAddressOf()))) ||
+      FAILED(link.As(&file)) || FAILED(file->Load(path.c_str(), STGM_READ))) {
+    return {};
+  }
+  std::wstring target(32768, L'\0');
+  if (FAILED(link->GetPath(target.data(), static_cast<int>(target.size()),
+                           nullptr, 0)) ||
+      _wcsicmp(target.c_str(), executable.c_str()) != 0) {
+    return {};
+  }
+  return link;
+}
+
+bool SaveShortcutIcon(IShellLinkW* link, const std::filesystem::path& path,
+                      const std::wstring& icon) {
+  Microsoft::WRL::ComPtr<IPersistFile> file;
+  if (FAILED(link->SetIconLocation(icon.c_str(), 0)) ||
+      FAILED(link->QueryInterface(IID_PPV_ARGS(file.GetAddressOf()))) ||
+      FAILED(file->Save(path.c_str(), TRUE))) {
+    return false;
+  }
+  SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW, path.c_str(), nullptr);
+  return true;
+}
+
+void UpdateOrexRayShortcuts(const std::wstring& themed_icon) {
+  const std::wstring executable = ModulePath();
+  if (executable.empty()) return;
+  const std::wstring& icon = themed_icon.empty() ? executable : themed_icon;
+  const auto update = [&](const std::filesystem::path& path) {
+    if (auto link = LoadOrexRayShortcut(path, executable)) {
+      SaveShortcutIcon(link.Get(), path, icon);
+    }
+  };
+  const auto desktop = KnownFolderPath(FOLDERID_Desktop);
+  if (!desktop.empty()) update(std::filesystem::path(desktop) / L"OrexRay.lnk");
+
+  const auto programs = KnownFolderPath(FOLDERID_Programs);
+  const auto common_programs = KnownFolderPath(FOLDERID_CommonPrograms);
+  const auto relative_start = std::filesystem::path(L"OrexRay") / L"OrexRay.lnk";
+  if (!programs.empty()) update(std::filesystem::path(programs) / relative_start);
+  if (!common_programs.empty() && !programs.empty() && !themed_icon.empty()) {
+    const auto shared_path = std::filesystem::path(common_programs) / relative_start;
+    if (auto link = LoadOrexRayShortcut(shared_path, executable)) {
+      // The shared Start shortcut belongs to all users. Theme a personal copy.
+      const auto user_path = std::filesystem::path(programs) / relative_start;
+      std::error_code error;
+      if (!std::filesystem::exists(user_path, error) && !error) {
+        std::filesystem::create_directories(user_path.parent_path(), error);
+        if (!error) SaveShortcutIcon(link.Get(), user_path, icon);
+      }
+    }
+  }
+
+  const auto pinned = KnownFolderPath(FOLDERID_UserPinned);
+  if (pinned.empty()) return;
+  std::error_code error;
+  std::filesystem::directory_iterator entries(
+      std::filesystem::path(pinned) / L"TaskBar", error);
+  const std::filesystem::directory_iterator end;
+  for (; !error && entries != end; entries.increment(error)) {
+    if (_wcsicmp(entries->path().extension().c_str(), L".lnk") == 0) {
+      update(entries->path());
+    }
+  }
+}
+
 bool IsPathInsideDirectory(const std::wstring& path,
                            const std::wstring& directory) {
   if (path.empty() || directory.empty()) return false;
@@ -863,6 +937,20 @@ bool FlutterWindow::OnCreate() {
           }
           close_to_tray_ = *value;
           result->Success(flutter::EncodableValue());
+          return;
+        }
+
+        if (call.method_name() == "setShortcutIcon") {
+          const auto* path = call.arguments() == nullptr
+                                 ? nullptr
+                                 : std::get_if<std::string>(call.arguments());
+          if (path == nullptr && call.arguments() != nullptr &&
+              !call.arguments()->IsNull()) {
+            result->Error("invalid_arguments", "Expected an icon path or null");
+            return;
+          }
+          UpdateOrexRayShortcuts(path == nullptr ? L"" : Utf8ToWide(*path));
+          result->Success();
           return;
         }
 

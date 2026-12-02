@@ -152,12 +152,17 @@ void main() {
         if (title == 'О приложении') {
           final toggle =
               find.byKey(const ValueKey('orexray-automatic-update-offers'));
+          final manualTile =
+              find.byKey(const ValueKey('orexray-check-updates'));
           await tester.ensureVisible(toggle);
+          expect(tester.getTopLeft(toggle).dy,
+              greaterThan(tester.getTopLeft(manualTile).dy));
+          expect(tester.widget<SwitchListTile>(toggle).secondary, isA<Icon>());
           await tester.tap(toggle);
           await tester.pump();
           expect(updates.automaticOffersEnabled, isFalse);
           final manual = tester.widget<ListTile>(
-            find.byKey(const ValueKey('orexray-check-updates')),
+            manualTile,
           );
           expect(manual.onTap, isNotNull);
         }

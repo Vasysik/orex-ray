@@ -307,12 +307,14 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
             value: theme.glassEnabled,
             onChanged: theme.setGlassEnabled,
           ),
-          if (Platform.isAndroid)
+          if (Platform.isAndroid || Platform.isWindows)
             SwitchListTile(
               key: const ValueKey('appearance-launcher-icon'),
               secondary: const Icon(Icons.apps_rounded),
               title: Text('Match home screen icon to theme'.tr),
-              subtitle: Text('Updates when you leave the app'.tr),
+              subtitle: Platform.isAndroid
+                  ? Text('Updates when you leave the app'.tr)
+                  : null,
               value: theme.launcherIconFollowsTheme,
               onChanged: theme.setLauncherIconFollowsTheme,
             ),
