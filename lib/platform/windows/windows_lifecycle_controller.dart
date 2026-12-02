@@ -1,5 +1,9 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data' show BytesBuilder;
+import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/settings/connection_settings_controller.dart';
@@ -46,6 +50,8 @@ class WindowsLifecycleController {
   TunnelRecoveryReason? _pendingRecoveryReason;
   DateTime? _networkCooldownUntil;
   bool? _lastStartupEnabled;
+  String _windowMascotPath = '';
+  int _windowIconRequest = 0;
 
   Future<void> initialize() async {
     if (_initialized) return;
@@ -54,6 +60,7 @@ class WindowsLifecycleController {
     _settings.addListener(_onSettingsChanged);
     _tunnel.addListener(_onTunnelChanged);
     _theme?.addListener(_onThemeChanged);
+    unawaited(_syncWindowIcon());
     await _syncCloseBehavior();
     await _syncStartupRegistration();
     await _queueTrayStatus();
@@ -91,6 +98,64 @@ class WindowsLifecycleController {
 
   void _onThemeChanged() {
     unawaited(_queueTrayStatus());
+    unawaited(_syncWindowIcon());
+  }
+
+  Future<void> _syncWindowIcon() async {
+    final path = _theme?.selectedTheme?.mascotPath ?? '';
+    if (path == _windowMascotPath) return;
+    _windowMascotPath = path;
+    final request = ++_windowIconRequest;
+    Map<String, Object>? icon;
+    if (path.isNotEmpty) {
+      try {
+        final file = File(path);
+        final bytes = await file
+            .openRead(0, ThemeController.maxMascotBytes + 1)
+            .fold(BytesBuilder(copy: false),
+                (buffer, chunk) => buffer..add(chunk));
+        if (bytes.length > ThemeController.maxMascotBytes) {
+          throw const FormatException('Window mascot exceeds size limit');
+        }
+        final buffer = await ui.ImmutableBuffer.fromUint8List(
+          bytes.takeBytes(),
+        );
+        final codec = await ui.instantiateImageCodecWithSize(
+          buffer,
+          getTargetSize: (width, height) => width >= height
+              ? ui.TargetImageSize(width: width.clamp(1, 64).toInt())
+              : ui.TargetImageSize(height: height.clamp(1, 64).toInt()),
+        );
+        try {
+          final image = (await codec.getNextFrame()).image;
+          try {
+            final data =
+                await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+            if (data != null) {
+              icon = {
+                'width': image.width,
+                'height': image.height,
+                'rgba': data.buffer
+                    .asUint8List(data.offsetInBytes, data.lengthInBytes),
+              };
+            }
+          } finally {
+            image.dispose();
+          }
+        } finally {
+          codec.dispose();
+        }
+      } on Exception catch (error) {
+        debugPrint(
+            'Could not decode Windows window icon: ${error.runtimeType}');
+      }
+    }
+    if (!_initialized || request != _windowIconRequest) return;
+    try {
+      await _channel.invokeMethod<void>('setWindowIcon', icon);
+    } on PlatformException catch (error) {
+      debugPrint('Could not update Windows window icon: ${error.code}');
+    }
   }
 
   Future<void> _queueTrayStatus() {
@@ -241,6 +306,7 @@ class WindowsLifecycleController {
     _tunnel.removeListener(_onTunnelChanged);
     _theme?.removeListener(_onThemeChanged);
     _channel.setMethodCallHandler(null);
+    _windowIconRequest++;
     _initialized = false;
   }
 }

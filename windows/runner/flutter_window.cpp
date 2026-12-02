@@ -49,6 +49,48 @@ constexpr DWORD kWindowPlacementVersion = 1;
 constexpr LONG kMinimumWindowWidthDip = 480;
 constexpr LONG kMinimumWindowHeightDip = 360;
 constexpr LONG kMaximumStoredWindowDimension = 100000;
+constexpr int kMaxThemeIconSize = 64;
+
+HICON CreateThemeWindowIcon(const std::vector<std::uint8_t>& rgba, int width,
+                            int height) {
+  const int size = std::min(width, height);
+  BITMAPINFO info{};
+  info.bmiHeader.biSize = sizeof(info.bmiHeader);
+  info.bmiHeader.biWidth = size;
+  info.bmiHeader.biHeight = -size;
+  info.bmiHeader.biPlanes = 1;
+  info.bmiHeader.biBitCount = 32;
+  void* pixels = nullptr;
+  HBITMAP bitmap = CreateDIBSection(nullptr, &info, DIB_RGB_COLORS, &pixels,
+                                    nullptr, 0);
+  if (bitmap == nullptr) return nullptr;
+  const int left = (width - size) / 2;
+  const int top = (height - size) / 2;
+  auto* bgra = static_cast<std::uint8_t*>(pixels);
+  for (int y = 0; y < size; ++y) {
+    for (int x = 0; x < size; ++x) {
+      const auto* source = &rgba[4 * ((y + top) * width + x + left)];
+      auto* target = &bgra[4 * (y * size + x)];
+      target[0] = source[2];
+      target[1] = source[1];
+      target[2] = source[0];
+      target[3] = source[3];
+    }
+  }
+  const std::vector<std::uint8_t> mask_bits(((size + 15) / 16) * 2 * size, 0);
+  HBITMAP mask = CreateBitmap(size, size, 1, 1, mask_bits.data());
+  HICON icon = nullptr;
+  if (mask != nullptr) {
+    ICONINFO icon_info{};
+    icon_info.fIcon = TRUE;
+    icon_info.hbmMask = mask;
+    icon_info.hbmColor = bitmap;
+    icon = CreateIconIndirect(&icon_info);
+    DeleteObject(mask);
+  }
+  DeleteObject(bitmap);
+  return icon;
+}
 
 struct StoredWindowPlacement {
   DWORD version;
@@ -824,6 +866,41 @@ bool FlutterWindow::OnCreate() {
           return;
         }
 
+        if (call.method_name() == "setWindowIcon") {
+          if (call.arguments() == nullptr || call.arguments()->IsNull()) {
+            SetWindowIcon(nullptr);
+            result->Success();
+            return;
+          }
+          const auto* arguments = AsMap(call.arguments());
+          if (arguments == nullptr) {
+            result->Error("invalid_arguments", "Expected window icon data");
+            return;
+          }
+          const auto width = ReadIntArgument(*arguments, "width").value_or(0);
+          const auto height = ReadIntArgument(*arguments, "height").value_or(0);
+          const auto entry = arguments->find(flutter::EncodableValue("rgba"));
+          const auto* rgba = entry == arguments->end()
+                                 ? nullptr
+                                 : std::get_if<std::vector<std::uint8_t>>(&entry->second);
+          if (width <= 0 || width > kMaxThemeIconSize || height <= 0 ||
+              height > kMaxThemeIconSize || rgba == nullptr ||
+              rgba->size() != static_cast<std::size_t>(width * height * 4)) {
+            result->Error("invalid_arguments", "Invalid window icon data");
+            return;
+          }
+          HICON icon = CreateThemeWindowIcon(*rgba, static_cast<int>(width),
+                                              static_cast<int>(height));
+          if (icon == nullptr) {
+            SetWindowIcon(nullptr);
+            result->Error("icon_creation_failed", "Could not create window icon");
+            return;
+          }
+          SetWindowIcon(icon);
+          result->Success();
+          return;
+        }
+
         if (call.method_name() == "updateTray") {
           const auto* arguments = AsMap(call.arguments());
           if (arguments == nullptr) {
@@ -997,6 +1074,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  SetWindowIcon(nullptr);
   SaveWindowPlacement();
   KillTimer(GetHandle(), kExitFallbackTimerId);
   KillTimer(GetHandle(), kInitialForegroundTimerId);
@@ -1009,6 +1087,15 @@ void FlutterWindow::OnDestroy() {
   system_proxy_channel_ = nullptr;
   flutter_controller_ = nullptr;
   Win32Window::OnDestroy();
+}
+
+void FlutterWindow::SetWindowIcon(HICON icon) {
+  if (GetHandle() != nullptr) {
+    SendMessage(GetHandle(), WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(icon));
+    SendMessage(GetHandle(), WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(icon));
+  }
+  if (window_icon_ != nullptr) DestroyIcon(window_icon_);
+  window_icon_ = icon;
 }
 
 LRESULT FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
