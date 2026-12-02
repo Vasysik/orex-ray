@@ -22,6 +22,7 @@ void main() {
         body: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 32),
           child: AppListFilters(
+            search: const TextField(),
             showSystemApps: true,
             selectedOnly: false,
             onShowSystemApps: toggles.add,
@@ -33,11 +34,45 @@ void main() {
     final system = find.widgetWithText(FilterChip, 'Системные компоненты');
     final selected = find.widgetWithText(FilterChip, 'Только выбранные');
     expect(tester.getTopLeft(system).dy, tester.getTopLeft(selected).dy);
+    expect(tester.getTopLeft(system).dy,
+        greaterThan(tester.getBottomLeft(find.byType(TextField)).dy));
+    expect(tester.getTopLeft(system).dx, 32);
+    expect(tester.getTopRight(selected).dx, 328);
     expect(tester.getSize(system).height, greaterThanOrEqualTo(48));
     expect(tester.getSize(selected).height, greaterThanOrEqualTo(48));
     await tester.tap(system);
     await tester.tap(selected);
     expect(toggles, [false, true]);
+  });
+
+  testWidgets('wide app filters stay compact', (tester) async {
+    SharedPreferences.setMockInitialValues({'orex_ray_language': 'ru'});
+    await OrexL10n.load();
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          width: 720,
+          child: Align(
+            alignment: AlignmentDirectional.topStart,
+            child: AppListFilters(
+              search: const TextField(),
+              showSystemApps: true,
+              selectedOnly: false,
+              onShowSystemApps: (_) {},
+              onSelectedOnly: (_) {},
+            ),
+          ),
+        ),
+      ),
+    ));
+    final search = find.byType(TextField);
+    final system = find.widgetWithText(FilterChip, 'Системные компоненты');
+    final selected = find.widgetWithText(FilterChip, 'Только выбранные');
+    expect(tester.getCenter(search).dy, closeTo(tester.getCenter(system).dy, 4));
+    expect(tester.getTopLeft(system).dx,
+        greaterThan(tester.getTopRight(search).dx));
+    expect(tester.getTopRight(selected).dx - tester.getTopLeft(system).dx,
+        lessThanOrEqualTo(720 * 0.55));
   });
 
   testWidgets('app filter labels contrast with dark, light and custom palettes',

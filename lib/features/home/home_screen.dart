@@ -271,6 +271,9 @@ class _ModeSelector extends StatelessWidget {
   Widget build(BuildContext context) {
     final modes = tunnel.supportedModes.toList(growable: false);
     if (modes.length < 2) return const SizedBox.shrink();
+    final activeMode = tunnel.mode;
+    final descriptionModes =
+        modes.contains(activeMode) ? modes : [...modes, activeMode];
 
     return GlassPanel(
       staticBackdrop: Theme.of(context).platform == TargetPlatform.android,
@@ -357,8 +360,17 @@ class _ModeSelector extends StatelessWidget {
           const SizedBox(height: 9),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6),
-            child: Text(tunnel.mode.description,
-                style: Theme.of(context).textTheme.bodySmall),
+            // Reserve enough height for every description at this width and
+            // text scale so switching modes leaves the rest of Home in place.
+            child: IndexedStack(
+              index: descriptionModes.indexOf(activeMode),
+              alignment: AlignmentDirectional.topStart,
+              children: [
+                for (final mode in descriptionModes)
+                  Text(mode.description,
+                      style: Theme.of(context).textTheme.bodySmall),
+              ],
+            ),
           ),
         ],
       ),

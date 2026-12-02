@@ -90,42 +90,37 @@ class _AppsScreenState extends State<AppsScreen> {
                   GlassPanel(
                     borderRadius: 20,
                     padding: const EdgeInsets.all(12),
-                    child: Column(
-                      children: [
-                        TextField(
-                          decoration: InputDecoration(
-                            prefixIcon: const Icon(Icons.search_rounded),
-                            hintText: 'Search for an app or package'.tr,
-                            suffixIcon: IconButton(
-                              tooltip: 'Refresh the list'.tr,
-                              onPressed: widget.controller.loading
-                                  ? null
-                                  : () => unawaited(
-                                        widget.controller.loadApps(force: true),
-                                      ),
-                              icon: widget.controller.loading
-                                  ? const SizedBox.square(
-                                      dimension: 18,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
-                                    )
-                                  : const Icon(Icons.refresh_rounded),
-                            ),
+                    child: AppListFilters(
+                      search: TextField(
+                        decoration: InputDecoration(
+                          prefixIcon: const Icon(Icons.search_rounded),
+                          hintText: 'Search for an app or package'.tr,
+                          suffixIcon: IconButton(
+                            tooltip: 'Refresh the list'.tr,
+                            onPressed: widget.controller.loading
+                                ? null
+                                : () => unawaited(
+                                      widget.controller.loadApps(force: true),
+                                    ),
+                            icon: widget.controller.loading
+                                ? const SizedBox.square(
+                                    dimension: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.refresh_rounded),
                           ),
-                          onChanged: (value) => setState(() => _query = value),
                         ),
-                        const SizedBox(height: 10),
-                        AppListFilters(
-                          showSystemApps: widget.controller.showSystemApps,
-                          selectedOnly: _selectedOnly,
-                          onShowSystemApps: (value) => unawaited(
-                            widget.controller.setShowSystemApps(value),
-                          ),
-                          onSelectedOnly: (value) =>
-                              setState(() => _selectedOnly = value),
-                        ),
-                      ],
+                        onChanged: (value) => setState(() => _query = value),
+                      ),
+                      showSystemApps: widget.controller.showSystemApps,
+                      selectedOnly: _selectedOnly,
+                      onShowSystemApps: (value) => unawaited(
+                        widget.controller.setShowSystemApps(value),
+                      ),
+                      onSelectedOnly: (value) =>
+                          setState(() => _selectedOnly = value),
                     ),
                   ),
                   if (widget.controller.error != null) ...[
@@ -239,12 +234,14 @@ class AppListFilters extends StatelessWidget {
     required this.selectedOnly,
     required this.onShowSystemApps,
     required this.onSelectedOnly,
+    this.search,
   });
 
   final bool showSystemApps;
   final bool selectedOnly;
   final ValueChanged<bool> onShowSystemApps;
   final ValueChanged<bool> onSelectedOnly;
+  final Widget? search;
 
   @override
   Widget build(BuildContext context) {
@@ -258,7 +255,7 @@ class AppListFilters extends StatelessWidget {
           ? Color.alphaBlend(palette.accent.withValues(alpha: 0.18), surface)
           : surface;
       return FilterChip(
-        label: Text(label),
+        label: Text(label, textAlign: TextAlign.center),
         selected: selected,
         onSelected: onSelected,
         showCheckmark: false,
@@ -284,19 +281,47 @@ class AppListFilters extends StatelessWidget {
       );
     }
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Flexible(
-          flex: 6,
-          child: chip('System components'.tr, showSystemApps, onShowSystemApps),
-        ),
-        const SizedBox(width: 8),
-        Flexible(
-          flex: 5,
-          child: chip('Selected only'.tr, selectedOnly, onSelectedOnly),
-        ),
-      ],
+    final system =
+        chip('System components'.tr, showSystemApps, onShowSystemApps);
+    final selected = chip('Selected only'.tr, selectedOnly, onSelectedOnly);
+    Widget filters({required bool expand}) {
+      final fit = expand ? FlexFit.tight : FlexFit.loose;
+      return Row(
+        mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Flexible(flex: 6, fit: fit, child: system),
+          const SizedBox(width: 8),
+          Flexible(flex: 5, fit: fit, child: selected),
+        ],
+      );
+    }
+
+    final searchField = search;
+    if (searchField == null) return filters(expand: true);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        final inlineWidth = 560 + 300 * (scale - 1).clamp(0, double.infinity);
+        final inline = constraints.maxWidth >= inlineWidth;
+        return Flex(
+          direction: inline ? Axis.horizontal : Axis.vertical,
+          children: [
+            Flexible(
+              flex: inline ? 1 : 0,
+              fit: inline ? FlexFit.tight : FlexFit.loose,
+              child: searchField,
+            ),
+            SizedBox(width: inline ? 12 : 0, height: inline ? 0 : 10),
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: inline ? constraints.maxWidth * 0.55 : double.infinity,
+              ),
+              child: filters(expand: !inline),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -347,36 +372,36 @@ class _AppIconState extends State<_AppIcon> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return SizedBox(
       width: 44,
       height: 44,
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(13),
-      ),
-      child: ValueListenableBuilder<Uint8List?>(
-        valueListenable: _icon,
-        builder: (context, bytes, _) {
-          if (bytes == null) {
-            return Icon(Icons.android_rounded,
-              color: OrexPalette.of(context).accent,
-            );
-          }
-          return ClipRRect(
-            borderRadius: BorderRadius.circular(9),
-            child: Image.memory(
-              bytes,
-              fit: BoxFit.contain,
-              gaplessPlayback: true,
-              cacheWidth: 96,
-              cacheHeight: 96,
-              errorBuilder: (_, __, ___) => Icon(Icons.android_rounded,
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: ValueListenableBuilder<Uint8List?>(
+          valueListenable: _icon,
+          builder: (context, bytes, _) {
+            if (bytes == null) {
+              return Icon(
+                Icons.android_rounded,
                 color: OrexPalette.of(context).accent,
+              );
+            }
+            return ClipRRect(
+              borderRadius: BorderRadius.circular(9),
+              child: Image.memory(
+                bytes,
+                fit: BoxFit.contain,
+                gaplessPlayback: true,
+                cacheWidth: 96,
+                cacheHeight: 96,
+                errorBuilder: (_, __, ___) => Icon(
+                  Icons.android_rounded,
+                  color: OrexPalette.of(context).accent,
+                ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
