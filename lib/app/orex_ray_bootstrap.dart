@@ -51,7 +51,11 @@ class _BootstrapData {
 class _OrexRayBootstrapState extends State<OrexRayBootstrap> {
   // The theme loads on its own fast path so the splash window can repaint in
   // the user's colors long before the heavier controllers are ready.
+  late final Future<ThemeController> _storedThemeFuture =
+      ThemeController.load();
   late final Future<ThemeController> _themeFuture = _loadTheme();
+  late final Future<ThemeController> _splashThemeFuture = _storedThemeFuture
+      .then((theme) => theme.activeTheme == null ? _themeFuture : theme);
   late final Future<OrexAppVersion> _versionFuture = OrexAppVersion.load();
   late final Future<_BootstrapData> _future = _initialize();
 
@@ -74,8 +78,8 @@ class _OrexRayBootstrapState extends State<OrexRayBootstrap> {
 
   Future<void> _prepareAndroidFirstFrame() async {
     try {
-      final theme = await _themeFuture;
-      if (!mounted || theme.mascotPath.isEmpty) return;
+      final theme = await _splashThemeFuture;
+      if (!mounted) return;
       final cacheWidth = SquirrelMascot.decodeWidth(
         _splashMascotSize,
         View.of(context).devicePixelRatio,
@@ -84,15 +88,19 @@ class _OrexRayBootstrapState extends State<OrexRayBootstrap> {
         ResizeImage.resizeIfNeeded(
           cacheWidth,
           null,
-          FileImage(File(theme.mascotPath)),
+          theme.mascotPath.isEmpty
+              ? const AssetImage('assets/images/orexray_logo.png')
+              : FileImage(File(theme.mascotPath)),
         ),
         context,
         onError: (error, _) {
-          debugPrint('Could not preload the splash mascot: ${error.runtimeType}');
+          debugPrint(
+              'Could not preload the splash mascot: ${error.runtimeType}');
         },
       );
     } on Object catch (error) {
-      debugPrint('Could not prepare the Android first frame: ${error.runtimeType}');
+      debugPrint(
+          'Could not prepare the Android first frame: ${error.runtimeType}');
     } finally {
       _allowAndroidFirstFrame();
     }
@@ -112,7 +120,7 @@ class _OrexRayBootstrapState extends State<OrexRayBootstrap> {
   }
 
   Future<ThemeController> _loadTheme() async {
-    final theme = await ThemeController.load();
+    final theme = await _storedThemeFuture;
     try {
       await theme.ensureDefaultBuiltin();
     } on Object catch (error) {
@@ -122,8 +130,9 @@ class _OrexRayBootstrapState extends State<OrexRayBootstrap> {
   }
 
   Future<_BootstrapData> _initialize() async {
-    final minimumSplash =
-        Future<void>.delayed(const Duration(milliseconds: 720));
+    final minimumSplash = Platform.isAndroid
+        ? Future<void>.value()
+        : Future<void>.delayed(const Duration(milliseconds: 720));
     final geoDataFuture = _versionFuture.then(
       (version) => GeoDataController.load(appVersion: version),
     );
@@ -171,7 +180,7 @@ class _OrexRayBootstrapState extends State<OrexRayBootstrap> {
     return FutureBuilder<OrexAppVersion>(
       future: _versionFuture,
       builder: (context, versionSnapshot) => FutureBuilder<ThemeController>(
-        future: _themeFuture,
+        future: Platform.isAndroid ? _splashThemeFuture : _themeFuture,
         builder: (context, themeSnapshot) => FutureBuilder<_BootstrapData>(
           future: _future,
           builder: (context, snapshot) {
@@ -214,7 +223,9 @@ class _OrexRayBootstrapState extends State<OrexRayBootstrap> {
                     onFirstFrame: _handleFirstFrame,
                   ),
                   AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 220),
+                    duration: Platform.isAndroid
+                        ? Duration.zero
+                        : const Duration(milliseconds: 220),
                     child: _shellPainted
                         ? const SizedBox.shrink()
                         : IgnorePointer(child: splash),
@@ -265,6 +276,7 @@ class _BootstrapApp extends StatelessWidget {
     final colors = theme?.colors ?? fallbackColors;
     return MaterialApp(
       debugShowCheckedModeBanner: false,
+      title: orexRayWindowTitle,
       themeAnimationDuration: Duration.zero,
       theme: OrexTheme.withColors(brightness, colors).copyWith(
         extensions: [

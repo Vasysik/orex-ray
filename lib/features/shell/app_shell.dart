@@ -512,10 +512,13 @@ class _AppShellState extends State<AppShell> {
               );
               return CallbackShortcuts(
                 bindings: {
-                  if (handlesBack &&
-                      defaultTargetPlatform == TargetPlatform.android)
+                  if (defaultTargetPlatform == TargetPlatform.android)
                     const SingleActivator(LogicalKeyboardKey.goBack): () {
-                      unawaited(Navigator.of(context).maybePop());
+                      if (handlesBack) {
+                        unawaited(Navigator.of(context).maybePop());
+                      } else {
+                        unawaited(SystemNavigator.pop());
+                      }
                     },
                 },
                 child: shell,

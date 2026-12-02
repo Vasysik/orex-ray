@@ -113,6 +113,24 @@ void main() {
       await tester.pump();
       expect(_mobileNavigationBar(tester).selectedIndex, 0);
 
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      var exitCalls = 0;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'SystemNavigator.pop') exitCalls++;
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      await tester.sendKeyEvent(
+        LogicalKeyboardKey.goBack,
+        physicalKey: PhysicalKeyboardKey.arrowLeft,
+      );
+      expect(exitCalls, 1);
+
       await _tapMobileTab(tester, 'Ещё');
       final more = find.byType(MoreScreen);
       for (final title in [

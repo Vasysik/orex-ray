@@ -20,6 +20,7 @@ import androidx.core.content.FileProvider
 import android.provider.Settings
 import android.util.Base64
 import android.util.Log
+import android.view.View
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
@@ -117,6 +118,15 @@ class MainActivity : FlutterActivity() {
         val icon = pendingLauncherIcon ?: return
         OrexRayThemeIcon.selectLauncher(this, icon)
         pendingLauncherIcon = null
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            // Flutter paints focus on individual controls. An additional
+            // native highlight on its root view outlines the whole window.
+            findViewById<View>(FLUTTER_VIEW_ID)?.defaultFocusHighlightEnabled = false
+        }
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {

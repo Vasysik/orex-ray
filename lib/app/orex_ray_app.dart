@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -23,6 +24,14 @@ import '../shared/theme/orex_palette.dart';
 import '../shared/widgets/squirrel_mascot.dart';
 import '../shared/theme/theme_controller.dart';
 import '../shared/l10n/orex_l10n.dart';
+
+String get orexRayWindowTitle => Platform.isAndroid
+    ? switch ((kDebugMode, kProfileMode)) {
+        (true, _) => 'OrexRay Debug',
+        (_, true) => 'OrexRay Profile',
+        _ => 'OrexRay',
+      }
+    : 'OrexRay';
 
 class OrexRayApp extends StatefulWidget {
   const OrexRayApp({
@@ -114,12 +123,17 @@ class _OrexRayAppState extends State<OrexRayApp> with WidgetsBindingObserver {
     });
   }
 
-  /// The splash stays up until two real frames have painted plus a short
-  /// settle window for the viewport and navigation animations, with a hard
-  /// cap so a wedged frame can never trap the user on the splash.
+  /// Android reveals the ready shell after its first frame. Windows waits for
+  /// its initial layout to settle and caps that wait if a frame never arrives.
   void _notifyFirstFrameWhenSettled() {
     final callback = widget.onFirstFrame;
     if (callback == null) return;
+    if (Platform.isAndroid) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) callback();
+      });
+      return;
+    }
     var frames = 0;
     void tick() {
       if (!mounted) return;
@@ -291,7 +305,7 @@ class _OrexRayAppState extends State<OrexRayApp> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'OrexRay',
+      title: orexRayWindowTitle,
       theme:
           OrexTheme.withColors(Brightness.light, widget.theme.colors).copyWith(
         extensions: [
