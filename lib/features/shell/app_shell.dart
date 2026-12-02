@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/app_version.dart';
 import '../../core/update/orexray_updates.dart';
@@ -322,7 +324,10 @@ class _AppShellState extends State<AppShell> {
                 children: [
                   for (var i = 0; i < pages.length; i++)
                     if (_mountedPages.contains(i))
-                      pages[i]
+                      ExcludeFocus(
+                        excluding: i != visiblePageIndex,
+                        child: pages[i],
+                      )
                     else
                       const SizedBox.shrink(),
                 ],
@@ -342,12 +347,14 @@ class _AppShellState extends State<AppShell> {
               final navigationDuration =
                   OrexMotion.duration(context, OrexMotion.navigation);
 
-              return PopScope(
-                canPop: desktop || _index == 0,
+              final handlesBack =
+                  visiblePageIndex != 0 && (!desktop || Platform.isAndroid);
+              final shell = PopScope(
+                canPop: !handlesBack,
                 onPopInvokedWithResult: (didPop, _) {
-                  if (desktop || didPop || _index == 0) return;
+                  if (didPop || !handlesBack) return;
                   final isMoreDetail =
-                      _index >= _appsIndex && _index < _moreIndex;
+                      !desktop && _index >= _appsIndex && _index < _moreIndex;
                   _selectPage(isMoreDetail ? _moreIndex : 0);
                 },
                 child: Stack(
@@ -396,30 +403,31 @@ class _AppShellState extends State<AppShell> {
                         top: 12,
                         bottom: 12,
                         width: 132,
-                        child: ExcludeSemantics(
-                        excluding: !desktop,
-                        child: IgnorePointer(
-                          ignoring: !desktop,
-                          child: AnimatedSlide(
-                            duration: navigationDuration,
-                            curve: OrexMotion.curve,
-                            offset: desktop
-                                ? Offset.zero
-                                : const Offset(-1.16, 0),
-                            child: AnimatedOpacity(
+                        child: ExcludeFocus(
+                          excluding: !desktop,
+                          child: IgnorePointer(
+                            ignoring: !desktop,
+                            child: AnimatedSlide(
                               duration: navigationDuration,
                               curve: OrexMotion.curve,
-                              opacity: desktop ? 1 : 0,
-                              child: GlassPanel(
-                                key: const ValueKey(
-                                  'desktop-side-navigation-panel',
-                                ),
-                                borderRadius: 24,
-                                child: _DesktopSideNavigation(
-                                  selectedIndex: desktopIndex,
-                                  destinations: desktopDestinations,
-                                  onSelected: (value) => _selectPage(
-                                    desktopPageIndices[value],
+                              offset: desktop
+                                  ? Offset.zero
+                                  : const Offset(-1.16, 0),
+                              child: AnimatedOpacity(
+                                duration: navigationDuration,
+                                curve: OrexMotion.curve,
+                                opacity: desktop ? 1 : 0,
+                                child: GlassPanel(
+                                  key: const ValueKey(
+                                    'desktop-side-navigation-panel',
+                                  ),
+                                  borderRadius: 24,
+                                  child: _DesktopSideNavigation(
+                                    selectedIndex: desktopIndex,
+                                    destinations: desktopDestinations,
+                                    onSelected: (value) => _selectPage(
+                                      desktopPageIndices[value],
+                                    ),
                                   ),
                                 ),
                               ),
@@ -427,21 +435,19 @@ class _AppShellState extends State<AppShell> {
                           ),
                         ),
                       ),
-                    ),
                     Positioned(
                       left: 10,
                       right: 10,
                       bottom: 10,
-                      child: ExcludeSemantics(
+                      child: ExcludeFocus(
                         excluding: desktop,
                         child: IgnorePointer(
                           ignoring: desktop,
                           child: AnimatedSlide(
                             duration: navigationDuration,
                             curve: OrexMotion.curve,
-                            offset: desktop
-                                ? const Offset(0, 1.18)
-                                : Offset.zero,
+                            offset:
+                                desktop ? const Offset(0, 1.18) : Offset.zero,
                             child: AnimatedOpacity(
                               duration: navigationDuration,
                               curve: OrexMotion.curve,
@@ -503,6 +509,16 @@ class _AppShellState extends State<AppShell> {
                     ),
                   ],
                 ),
+              );
+              return CallbackShortcuts(
+                bindings: {
+                  if (handlesBack &&
+                      defaultTargetPlatform == TargetPlatform.android)
+                    const SingleActivator(LogicalKeyboardKey.goBack): () {
+                      unawaited(Navigator.of(context).maybePop());
+                    },
+                },
+                child: shell,
               );
             },
           ),

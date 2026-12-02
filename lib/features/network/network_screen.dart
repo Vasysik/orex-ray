@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/settings/connection_settings_controller.dart';
 import '../../shared/theme/orex_palette.dart';
 import '../../shared/widgets/orex_edit_dialog.dart';
+import '../../shared/widgets/orex_radio_group.dart';
 import '../../shared/widgets/settings_section.dart';
 import '../../shared/l10n/orex_l10n.dart';
 
@@ -28,7 +29,7 @@ class NetworkScreen extends StatelessWidget {
             title: 'DNS',
             subtitle: 'Applying to the VPN requires reconnecting.'.tr,
             children: [
-              RadioGroup<DnsPreset>(
+              OrexRadioGroup<DnsPreset>(
                 groupValue: settings.dnsPreset,
                 onChanged: (preset) {
                   if (preset != null) settings.setDnsPreset(preset);
@@ -103,7 +104,7 @@ class NetworkScreen extends StatelessWidget {
             title: 'Latency check'.tr,
             subtitle: 'Public address for latency measurement'.tr,
             children: [
-              RadioGroup<LatencyProbePreset>(
+              OrexRadioGroup<LatencyProbePreset>(
                 groupValue: settings.latencyProbePreset,
                 onChanged: (preset) {
                   if (preset != null) {

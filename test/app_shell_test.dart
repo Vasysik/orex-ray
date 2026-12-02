@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orex_ray/core/app_version.dart';
 import 'package:orex_ray/core/apps/app_routing_controller.dart';
@@ -99,6 +100,16 @@ void main() {
       expect(_mobileNavigationBar(tester).selectedIndex, 2);
 
       await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(_mobileNavigationBar(tester).selectedIndex, 0);
+
+      await _tapMobileTab(tester, 'Подключение');
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      await tester.sendKeyEvent(
+        LogicalKeyboardKey.goBack,
+        physicalKey: PhysicalKeyboardKey.arrowLeft,
+      );
       await tester.pump();
       expect(_mobileNavigationBar(tester).selectedIndex, 0);
 

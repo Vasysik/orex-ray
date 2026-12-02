@@ -6,6 +6,7 @@ import '../../core/apps/app_routing_controller.dart';
 import '../../shared/theme/glass.dart';
 import '../../shared/theme/orex_theme.dart';
 import '../../shared/theme/orex_palette.dart';
+import '../../shared/widgets/orex_radio_group.dart';
 import '../../shared/widgets/settings_section.dart';
 import '../../shared/l10n/orex_l10n.dart';
 
@@ -61,7 +62,7 @@ class _AppsScreenState extends State<AppsScreen> {
                     title: 'Mode'.tr,
                     subtitle: 'Applies on the next Android VPN start.'.tr,
                     children: [
-                      RadioGroup<AppRoutingMode>(
+                      OrexRadioGroup<AppRoutingMode>(
                         groupValue: widget.controller.mode,
                         onChanged: (mode) {
                           if (mode != null) {

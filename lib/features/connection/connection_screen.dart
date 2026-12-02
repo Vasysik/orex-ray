@@ -6,6 +6,7 @@ import '../../shared/theme/orex_palette.dart';
 import '../../shared/widgets/orex_confirm_dialog.dart';
 import '../../shared/widgets/orex_edit_dialog.dart';
 import '../../shared/widgets/orex_proxy_copy.dart';
+import '../../shared/widgets/orex_radio_group.dart';
 import '../../shared/widgets/settings_section.dart';
 import '../home/tunnel_controller.dart';
 import '../../shared/l10n/orex_l10n.dart';
@@ -44,7 +45,7 @@ class ConnectionScreen extends StatelessWidget {
                   ? 'Disconnect OrexRay first to change the mode.'.tr
                   : 'Choose which traffic should go through Xray.'.tr,
               children: [
-                RadioGroup<ConnectionMode>(
+                OrexRadioGroup<ConnectionMode>(
                   groupValue: tunnel.mode,
                   onChanged: (mode) {
                     if (mode != null && tunnel.canChangeMode) {
