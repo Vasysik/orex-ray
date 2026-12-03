@@ -31,6 +31,7 @@ class FlutterWindow : public Win32Window {
   void RequestTrayDisconnect();
   void HandleTrayCommand(UINT command);
   void SetWindowIcon(HICON icon);
+  void RefreshTaskbarIcon();
 
   flutter::DartProject project_;
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;

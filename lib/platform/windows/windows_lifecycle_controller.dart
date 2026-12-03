@@ -37,9 +37,8 @@ class WindowsLifecycleController {
   OrexPalette? get _palette {
     final theme = _theme;
     if (theme == null) return null;
-    final brightness = theme.activeTheme?.light == true
-        ? Brightness.light
-        : Brightness.dark;
+    final brightness =
+        theme.activeTheme?.light == true ? Brightness.light : Brightness.dark;
     return OrexPalette.resolve(brightness, theme.colors);
   }
 
@@ -63,7 +62,7 @@ class WindowsLifecycleController {
     _settings.addListener(_onSettingsChanged);
     _tunnel.addListener(_onTunnelChanged);
     _theme?.addListener(_onThemeChanged);
-    unawaited(_syncWindowIcon());
+    unawaited(_syncWindowIcon(refreshTaskbar: false));
     await _syncCloseBehavior();
     await _syncStartupRegistration();
     await _queueTrayStatus();
@@ -104,7 +103,7 @@ class WindowsLifecycleController {
     unawaited(_syncWindowIcon());
   }
 
-  Future<void> _syncWindowIcon() async {
+  Future<void> _syncWindowIcon({bool refreshTaskbar = true}) async {
     final path = _theme?.selectedTheme?.mascotPath ?? '';
     final launcherEnabled = _theme?.launcherIconFollowsTheme ?? false;
     if (path == _windowMascotPath && launcherEnabled == _launcherIconEnabled) {
@@ -167,6 +166,9 @@ class WindowsLifecycleController {
       await _channel.invokeMethod<void>('setWindowIcon', icon);
       if (updateShortcuts && _initialized && request == _windowIconRequest) {
         await _channel.invokeMethod<void>('setShortcutIcon', shortcutIconPath);
+        if (refreshTaskbar && _initialized && request == _windowIconRequest) {
+          await _channel.invokeMethod<void>('refreshTaskbarIcon');
+        }
       }
     } on PlatformException catch (error) {
       debugPrint('Could not update Windows window icon: ${error.code}');
