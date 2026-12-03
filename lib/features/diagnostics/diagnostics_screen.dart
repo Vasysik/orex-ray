@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -18,7 +17,6 @@ import '../../shared/widgets/orex_notice.dart';
 import '../../shared/widgets/orex_dropdown.dart';
 import '../../shared/widgets/settings_section.dart';
 import '../home/tunnel_controller.dart';
-import 'battery_diagnostics_section.dart';
 import '../../shared/l10n/orex_l10n.dart';
 
 class DiagnosticsScreen extends StatefulWidget {
@@ -139,10 +137,6 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
           onCopy: _copy,
         ),
         const SizedBox(height: 20),
-        if (!kReleaseMode && Platform.isAndroid) ...[
-          BatteryDiagnosticsSection(appVersion: widget.appVersion),
-          const SizedBox(height: 16),
-        ],
         SettingsSection(
           title: 'Log'.tr,
           subtitle: 'Xray level and OrexRay service events.'.tr,
