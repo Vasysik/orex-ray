@@ -31,6 +31,8 @@ class FlutterWindow : public Win32Window {
   void RequestTrayDisconnect();
   void HandleTrayCommand(UINT command);
   void SetWindowIcon(HICON icon);
+  void RefreshTaskbarIcon();
+  void ClearTaskbarRegistration();
 
   flutter::DartProject project_;
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
@@ -40,6 +42,7 @@ class FlutterWindow : public Win32Window {
       lifecycle_channel_;
   TrayIcon tray_icon_;
   HICON window_icon_ = nullptr;
+  HWND taskbar_registered_window_ = nullptr;
   UINT taskbar_created_message_ = 0;
   bool close_to_tray_ = true;
   bool exit_requested_ = false;
