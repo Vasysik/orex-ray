@@ -63,23 +63,11 @@ class AboutScreen extends StatelessWidget {
             ListTile(
               leading: Icon(Icons.apps_rounded, color: OrexPalette.of(context).accent),
               title: const Text('OrexRay'),
-              subtitle: revision == null
-                  ? Text(appVersion.settingsSubtitle)
-                  : Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(appVersion.settingsSubtitle),
-                        Text(revision, textDirection: TextDirection.ltr),
-                      ],
-                    ),
-              isThreeLine: revision != null,
-              trailing: commitUrl == null
-                  ? null
-                  : const Tooltip(
-                      message: 'GitHub',
-                      child: Icon(Icons.open_in_new_rounded),
-                    ),
+              subtitle: Text(
+                revision == null
+                    ? appVersion.settingsSubtitle
+                    : '${appVersion.settingsSubtitle} · \u2066$revision\u2069',
+              ),
               onTap: commitUrl == null
                   ? null
                   : () => _openCommit(context, commitUrl),

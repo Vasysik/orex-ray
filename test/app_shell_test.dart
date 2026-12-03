@@ -61,7 +61,11 @@ void main() {
             settings: settings,
             appRouting: appRouting,
             geoData: geoData,
-            appVersion: OrexAppVersion.fallback,
+            appVersion: const OrexAppVersion(
+              version: '0.7.1',
+              buildNumber: '14',
+              buildRevision: '0123456789abcdef0123456789abcdef01234567',
+            ),
             updates: updates,
           ),
         ),
@@ -150,6 +154,17 @@ void main() {
         expect(more.hitTestable(), findsNothing);
 
         if (title == 'О приложении') {
+          final version = tester.widget<ListTile>(
+            find.ancestor(
+              of: find.textContaining('0123456'),
+              matching: find.byType(ListTile),
+            ),
+          );
+          expect(version.subtitle, isA<Text>());
+          expect(version.isThreeLine, isNot(isTrue));
+          expect(version.trailing, isNull);
+          expect(version.onTap, isNotNull);
+
           final toggle =
               find.byKey(const ValueKey('orexray-automatic-update-offers'));
           final manualTile =
