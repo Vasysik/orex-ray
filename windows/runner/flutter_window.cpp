@@ -973,12 +973,6 @@ bool FlutterWindow::OnCreate() {
           return;
         }
 
-        if (call.method_name() == "refreshTaskbarIcon") {
-          RefreshTaskbarIcon();
-          result->Success();
-          return;
-        }
-
         if (call.method_name() == "setWindowIcon") {
           if (call.arguments() == nullptr || call.arguments()->IsNull()) {
             SetWindowIcon(nullptr);
@@ -1209,28 +1203,6 @@ void FlutterWindow::SetWindowIcon(HICON icon) {
   }
   if (window_icon_ != nullptr) DestroyIcon(window_icon_);
   window_icon_ = icon;
-}
-
-void FlutterWindow::RefreshTaskbarIcon() {
-  const HWND window = GetHandle();
-  if (window == nullptr || !IsWindowVisible(window) || IsIconic(window) ||
-      exit_requested_ || exit_request_pending_) {
-    return;
-  }
-
-  // Explorer reads the icon again when the same window is shown. SW_SHOWNA
-  // preserves its placement, including the maximized state.
-  const bool was_foreground = GetForegroundWindow() == window;
-  const HWND focused = was_foreground ? GetFocus() : nullptr;
-  ShowWindow(window, SW_HIDE);
-  ShowWindow(window, SW_SHOWNA);
-  if (was_foreground && GetForegroundWindow() != window) {
-    SetForegroundWindow(window);
-  }
-  if (focused != nullptr && GetForegroundWindow() == window &&
-      GetFocus() != focused && IsChild(window, focused)) {
-    SetFocus(focused);
-  }
 }
 
 LRESULT FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
