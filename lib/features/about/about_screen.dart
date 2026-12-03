@@ -94,6 +94,7 @@ class AboutScreen extends StatelessWidget {
                     color: OrexPalette.of(context).accent,
                   ),
                   title: Text('Offer app updates'.tr),
+                  subtitle: Text('Check for updates on launch'.tr),
                   value: updates!.automaticOffersEnabled,
                   onChanged: updates!.setAutomaticOffersEnabled,
                 ),

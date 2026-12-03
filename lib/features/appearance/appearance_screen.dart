@@ -312,9 +312,10 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
               key: const ValueKey('appearance-launcher-icon'),
               secondary: const Icon(Icons.apps_rounded),
               title: Text('Match home screen icon to theme'.tr),
-              subtitle: Platform.isAndroid
-                  ? Text('Updates when you leave the app'.tr)
-                  : null,
+              subtitle: Text((Platform.isAndroid
+                      ? 'Updates when you leave the app'
+                      : 'Applies to OrexRay shortcuts')
+                  .tr),
               value: theme.launcherIconFollowsTheme,
               onChanged: theme.setLauncherIconFollowsTheme,
             ),

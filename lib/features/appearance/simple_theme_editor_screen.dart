@@ -335,6 +335,7 @@ class _SimpleThemeEditorScreenState extends State<SimpleThemeEditorScreen> {
                   ),
                 ),
                 SwitchListTile(
+                  secondary: const Icon(Icons.light_mode_outlined),
                   title: Text('Light appearance'.tr),
                   subtitle: Text('Use light interface elements'.tr),
                   value: _light,

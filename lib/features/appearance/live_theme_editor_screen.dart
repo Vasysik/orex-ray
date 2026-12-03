@@ -367,6 +367,7 @@ class _SimpleThemeEditorScreenState extends State<SimpleThemeEditorScreen> {
             ),
           ),
           SwitchListTile(
+            secondary: const Icon(Icons.light_mode_outlined),
             title: Text('Light appearance'.tr),
             subtitle: Text('Use light interface elements'.tr),
             value: _light,
@@ -414,6 +415,7 @@ class _SimpleThemeEditorScreenState extends State<SimpleThemeEditorScreen> {
         SettingsSection(title: 'Glass'.tr, children: [
           SwitchListTile(
             key: const ValueKey('theme-glass-enabled'),
+            secondary: const Icon(Icons.blur_on_rounded),
             title: Text('Use glass in this theme'.tr),
             subtitle: Text('Disables blur, transparency and glow'.tr),
             value: _glassEnabled,

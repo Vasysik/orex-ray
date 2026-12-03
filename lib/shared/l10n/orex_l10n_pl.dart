@@ -1,6 +1,7 @@
 // Partial catalog. Missing strings use the English source.
 const orexL10nPl = <String, String>{
   'Match home screen icon to theme': 'Dopasuj ikonę na ekranie głównym do motywu',
+  'Applies to OrexRay shortcuts': 'Dotyczy skrótów OrexRay',
   'Updates when you leave the app': 'Aktualizuje się po wyjściu z aplikacji',
   'Home': 'Start',
   'Profiles': 'Profile',
@@ -22,6 +23,7 @@ const orexL10nPl = <String, String>{
   'Settings': 'Ustawienia',
   'Language': 'Język',
   'Offer app updates': 'Proponuj aktualizacje aplikacji',
+  'Check for updates on launch': 'Sprawdzaj aktualizacje przy uruchomieniu',
   'Same as system': 'Język systemu',
   'Applies to the whole app': 'Dotyczy całej aplikacji',
   'Style': 'Styl',

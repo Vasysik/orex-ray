@@ -699,6 +699,13 @@ Microsoft::WRL::ComPtr<IShellLinkW> LoadOrexRayShortcut(
 bool SaveShortcutIcon(IShellLinkW* link, const std::filesystem::path& path,
                       const std::wstring& icon,
                       LONG change_event = SHCNE_UPDATEITEM) {
+  wchar_t previous_icon[MAX_PATH] = {};
+  int previous_index = 0;
+  if (change_event == SHCNE_UPDATEITEM &&
+      link->GetIconLocation(previous_icon, MAX_PATH, &previous_index) == S_OK &&
+      previous_index == 0 && _wcsicmp(previous_icon, icon.c_str()) == 0) {
+    return false;
+  }
   Microsoft::WRL::ComPtr<IPersistFile> file;
   if (FAILED(link->SetIconLocation(icon.c_str(), 0)) ||
       FAILED(link->QueryInterface(IID_PPV_ARGS(file.GetAddressOf()))) ||
@@ -717,9 +724,30 @@ void UpdateOrexRayShortcuts(const std::wstring& themed_icon) {
   const std::wstring& icon = themed_icon.empty() ? executable : themed_icon;
   const auto update = [&](const std::filesystem::path& path) {
     if (auto link = LoadOrexRayShortcut(path, executable)) {
-      SaveShortcutIcon(link.Get(), path, icon);
+      return SaveShortcutIcon(link.Get(), path, icon);
     }
+    return false;
   };
+  // Publish taskbar changes before touching other shortcuts. Explorer can
+  // consume the folder notification even if it is caching the pinned item.
+  const auto pinned = KnownFolderPath(FOLDERID_UserPinned);
+  if (!pinned.empty()) {
+    const auto taskbar = std::filesystem::path(pinned) / L"TaskBar";
+    std::error_code error;
+    std::filesystem::directory_iterator entries(taskbar, error);
+    const std::filesystem::directory_iterator end;
+    bool changed = false;
+    for (; !error && entries != end; entries.increment(error)) {
+      if (_wcsicmp(entries->path().extension().c_str(), L".lnk") == 0 &&
+          update(entries->path())) {
+        changed = true;
+      }
+    }
+    if (changed) {
+      SHChangeNotify(SHCNE_UPDATEDIR, SHCNF_PATHW | SHCNF_FLUSHNOWAIT,
+                     taskbar.c_str(), nullptr);
+    }
+  }
   const auto desktop = KnownFolderPath(FOLDERID_Desktop);
   if (!desktop.empty()) update(std::filesystem::path(desktop) / L"OrexRay.lnk");
 
@@ -737,18 +765,6 @@ void UpdateOrexRayShortcuts(const std::wstring& themed_icon) {
         std::filesystem::create_directories(user_path.parent_path(), error);
         if (!error) SaveShortcutIcon(link.Get(), user_path, icon, SHCNE_CREATE);
       }
-    }
-  }
-
-  const auto pinned = KnownFolderPath(FOLDERID_UserPinned);
-  if (pinned.empty()) return;
-  std::error_code error;
-  std::filesystem::directory_iterator entries(
-      std::filesystem::path(pinned) / L"TaskBar", error);
-  const std::filesystem::directory_iterator end;
-  for (; !error && entries != end; entries.increment(error)) {
-    if (_wcsicmp(entries->path().extension().c_str(), L".lnk") == 0) {
-      update(entries->path());
     }
   }
 }

@@ -1,6 +1,7 @@
 /// Russian translations for the English source strings.
 const orexL10nRu = <String, String>{
   'Match home screen icon to theme': 'Значок на рабочем столе по теме',
+  'Applies to OrexRay shortcuts': 'Применяется к ярлыкам OrexRay',
   'Updates when you leave the app': 'Меняется при сворачивании приложения',
   'Confirm the system VPN permission': 'Подтверди системное разрешение VPN',
   'Creating the Android VPN interface…': 'Создаём Android VPN…',
@@ -140,6 +141,7 @@ const orexL10nRu = <String, String>{
   'Check failed': 'Проверка не удалась',
   'Check for updates': 'Проверить обновления',
   'Offer app updates': 'Предлагать обновления приложения',
+  'Check for updates on launch': 'Проверять новые версии при запуске',
   'Check interval': 'Интервал проверки',
   'Check interval, seconds': 'Интервал проверки, секунд',
   'Check ping': 'Проверить пинг',

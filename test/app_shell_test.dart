@@ -157,7 +157,9 @@ void main() {
           await tester.ensureVisible(toggle);
           expect(tester.getTopLeft(toggle).dy,
               greaterThan(tester.getTopLeft(manualTile).dy));
-          expect(tester.widget<SwitchListTile>(toggle).secondary, isA<Icon>());
+          final updateOffers = tester.widget<SwitchListTile>(toggle);
+          expect(updateOffers.secondary, isA<Icon>());
+          expect(updateOffers.subtitle, isA<Text>());
           await tester.tap(toggle);
           await tester.pump();
           expect(updates.automaticOffersEnabled, isFalse);
