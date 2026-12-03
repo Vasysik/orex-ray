@@ -675,14 +675,16 @@ class ConnectionSettingsController extends ChangeNotifier {
   static int? _validMtu(int? value) =>
       value != null && value >= 1280 && value <= 9000 ? value : null;
 
+  static const statsIntervalOptions = [1, 2, 3, 5, 10, 15, 30];
+  static const notificationStatsIntervalOptions = [5, 10, 15, 30, 60];
+  static const pingIntervalOptions = [15, 30, 60, 120, 300];
+
   static int? _validStatsInterval(int? value) =>
-      const {1, 2, 3, 5, 10, 15, 30}.contains(value) ? value : null;
-
+      statsIntervalOptions.contains(value) ? value : null;
   static int? _validNotificationStatsInterval(int? value) =>
-      const {5, 10, 15, 30, 60}.contains(value) ? value : null;
-
+      notificationStatsIntervalOptions.contains(value) ? value : null;
   static int? _validPingInterval(int? value) =>
-      const {15, 30, 60, 120, 300}.contains(value) ? value : null;
+      pingIntervalOptions.contains(value) ? value : null;
 
   static int? _validSubscriptionAutoUpdateHours(int? value) =>
       const {0, 1, 6, 12, 24, 72}.contains(value) ? value : null;

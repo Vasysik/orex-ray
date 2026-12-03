@@ -6,6 +6,7 @@ import '../../core/settings/connection_settings_controller.dart';
 import '../../platform/android/android_startup_controller.dart';
 import '../../shared/theme/orex_palette.dart';
 import '../../shared/widgets/orex_notice.dart';
+import '../../shared/widgets/orex_dropdown.dart';
 import '../../shared/widgets/settings_section.dart';
 import '../../shared/l10n/orex_l10n.dart';
 
@@ -41,9 +42,8 @@ class BackgroundScreen extends StatelessWidget {
                 subtitle: Text(
                   'How often to update speed and counters while OrexRay is open.'.tr,
                 ),
-                trailing: DropdownButton<int>(
+                trailing: OrexDropdown<int>(
                   value: settings.statsIntervalSeconds,
-                  underline: const SizedBox.shrink(),
                   items: [
                     DropdownMenuItem(value: 1, child: Text('1 s'.tr)),
                     DropdownMenuItem(value: 2, child: Text('2 s'.tr)),
@@ -68,9 +68,8 @@ class BackgroundScreen extends StatelessWidget {
                   subtitle: Text(
                     'How often to update the speed in the background notification.'.tr,
                   ),
-                  trailing: DropdownButton<int>(
+                  trailing: OrexDropdown<int>(
                     value: settings.notificationStatsIntervalSeconds,
-                    underline: const SizedBox.shrink(),
                     items: [
                       DropdownMenuItem(value: 5, child: Text('5 s'.tr)),
                       DropdownMenuItem(value: 10, child: Text('10 s'.tr)),
@@ -97,9 +96,8 @@ class BackgroundScreen extends StatelessWidget {
                       ? 'How often to check the active route. In the background it only works when notification ping is enabled.'.tr
                       : 'How often to check the active route while connected.'.tr,
                 ),
-                trailing: DropdownButton<int>(
+                trailing: OrexDropdown<int>(
                   value: settings.pingIntervalSeconds,
-                  underline: const SizedBox.shrink(),
                   items: [
                     DropdownMenuItem(value: 15, child: Text('15 s'.tr)),
                     DropdownMenuItem(value: 30, child: Text('30 s'.tr)),
@@ -166,9 +164,8 @@ class BackgroundScreen extends StatelessWidget {
                 subtitle: Text(
                   'Update only overdue subscriptions. The provider interval, if specified, is also respected.'.tr,
                 ),
-                trailing: DropdownButton<int>(
+                trailing: OrexDropdown<int>(
                   value: settings.subscriptionAutoUpdateHours,
-                  underline: const SizedBox.shrink(),
                   items: [
                     DropdownMenuItem(value: 0, child: Text('Off'.tr)),
                     DropdownMenuItem(value: 1, child: Text('1 h'.tr)),
@@ -193,9 +190,8 @@ class BackgroundScreen extends StatelessWidget {
                 subtitle: Text(
                   'Check quota, expiry and links via a lightweight HEAD request on open and when returning to the app. Servers are not downloaded.'.tr,
                 ),
-                trailing: DropdownButton<int>(
+                trailing: OrexDropdown<int>(
                   value: settings.subscriptionMetadataRefreshMinutes,
-                  underline: const SizedBox.shrink(),
                   items: [
                     DropdownMenuItem(value: 0, child: Text('Off'.tr)),
                     DropdownMenuItem(value: 10, child: Text('10 min'.tr)),

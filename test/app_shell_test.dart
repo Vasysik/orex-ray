@@ -14,6 +14,7 @@ import 'package:orex_ray/core/update/orexray_updates.dart';
 import 'package:orex_ray/features/home/tunnel_controller.dart';
 import 'package:orex_ray/features/settings/more_screen.dart';
 import 'package:orex_ray/features/shell/app_shell.dart';
+import 'package:orex_ray/shared/theme/orex_palette.dart';
 import 'package:orex_ray/shared/theme/orex_theme.dart';
 import 'package:orex_ray/shared/theme/theme_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -152,6 +153,21 @@ void main() {
         await tester.tap(tile);
         await tester.pumpAndSettle();
         expect(more.hitTestable(), findsNothing);
+
+        if (title == 'Диагностика') {
+          final slider = find.byType(Slider).first;
+          await tester.ensureVisible(slider);
+          await tester.drag(slider, const Offset(300, 0));
+          await tester.pumpAndSettle();
+          expect(settings.statsIntervalSeconds, 30);
+
+          final dropdown = find.byType(DropdownButton<String>);
+          await tester.ensureVisible(dropdown);
+          final palette = OrexPalette.of(tester.element(dropdown));
+          final menu = tester.widget<DropdownButton<String>>(dropdown);
+          expect(menu.dropdownColor, palette.surface);
+          expect(menu.style?.color, palette.text);
+        }
 
         if (title == 'О приложении') {
           final version = tester.widget<ListTile>(

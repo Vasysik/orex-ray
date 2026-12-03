@@ -42,19 +42,32 @@ void main() {
     const surface = Color(0xFF374654);
     const text = Color(0xFFF9E7CD);
     final colors = {'surface': surface, 'text': text};
-    await tester.pumpWidget(MaterialApp(
-      theme: OrexTheme.dark.copyWith(
+    for (final materialTheme in [
+      OrexTheme.dark,
+      OrexTheme.light,
+      OrexTheme.dark.copyWith(
         extensions: [OrexPalette.resolve(Brightness.dark, colors)],
       ),
-      home: Scaffold(body: AppearanceScreen(theme: theme)),
-    ));
-    final dropdown = find.descendant(
-      of: find.byKey(const ValueKey('appearance-language')),
-      matching: find.byType(DropdownButton<String>),
-    );
-    final menu = tester.widget<DropdownButton<String>>(dropdown);
-    expect(menu.dropdownColor, surface);
-    expect(menu.style?.color, text);
+    ]) {
+      await tester.pumpWidget(MaterialApp(
+        theme: materialTheme,
+        home: Scaffold(body: AppearanceScreen(theme: theme)),
+      ));
+      final dropdown = find.descendant(
+        of: find.byKey(const ValueKey('appearance-language')),
+        matching: find.byType(DropdownButton<String>),
+      );
+      final palette = OrexPalette.of(tester.element(dropdown));
+      final menu = tester.widget<DropdownButton<String>>(dropdown);
+      expect(menu.dropdownColor, palette.surface);
+      expect(menu.style?.color, palette.text);
+      final luminances = [
+        menu.dropdownColor!.computeLuminance(),
+        menu.style!.color!.computeLuminance(),
+      ]..sort();
+      expect((luminances.last + 0.05) / (luminances.first + 0.05),
+          greaterThanOrEqualTo(4.5));
+    }
   });
 
   testWidgets('creating and editing a theme stays inside Interface page',

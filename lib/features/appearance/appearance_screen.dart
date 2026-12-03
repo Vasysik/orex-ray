@@ -9,6 +9,7 @@ import '../../shared/theme/orex_builtin_presets.dart';
 import '../../shared/theme/orex_palette.dart';
 import '../../shared/theme/simple_theme_profile.dart';
 import '../../shared/theme/theme_controller.dart';
+import '../../shared/widgets/orex_dropdown.dart';
 import '../../shared/widgets/settings_section.dart';
 import '../../shared/widgets/squirrel_mascot.dart';
 import 'live_theme_editor_screen.dart';
@@ -270,7 +271,6 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
             animation: OrexL10n.instance,
             builder: (context, _) {
               final languageNames = OrexL10n.languageNames;
-              final palette = OrexPalette.of(context);
               return ListTile(
                 key: const ValueKey('appearance-language'),
                 leading: Icon(Icons.translate_rounded),
@@ -278,13 +278,8 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
                 subtitle: Text(
                   'Applies to the whole app'.tr,
                 ),
-                trailing: DropdownButton<String>(
+                trailing: OrexDropdown<String>(
                   value: OrexL10n.instance.language,
-                  dropdownColor: palette.surface,
-                  style: Theme.of(context)
-                      .textTheme.bodyMedium
-                      ?.copyWith(color: palette.text),
-                  underline: const SizedBox.shrink(),
                   onChanged: (value) {
                     if (value != null) OrexL10n.instance.setLanguage(value);
                   },

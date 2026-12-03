@@ -8,6 +8,7 @@ import '../../shared/theme/orex_theme.dart';
 import '../../shared/theme/orex_palette.dart';
 import '../../shared/widgets/orex_edit_dialog.dart';
 import '../../shared/widgets/orex_notice.dart';
+import '../../shared/widgets/orex_dropdown.dart';
 import '../../shared/widgets/settings_section.dart';
 import '../../shared/l10n/orex_l10n.dart';
 
@@ -143,9 +144,8 @@ class GeoDataScreen extends StatelessWidget {
               ListTile(
                 leading: Icon(Icons.schedule_rounded, color: OrexPalette.of(context).accent),
                 title: Text('Check interval'.tr),
-                trailing: DropdownButton<int>(
+                trailing: OrexDropdown<int>(
                   value: controller.updateIntervalHours,
-                  underline: const SizedBox.shrink(),
                   items: [
                     DropdownMenuItem(value: 12, child: Text('12 hours'.tr)),
                     DropdownMenuItem(value: 24, child: Text('1 day'.tr)),
