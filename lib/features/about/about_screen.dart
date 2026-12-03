@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/app_version.dart';
 import '../../core/update/orexray_updates.dart';
+import '../../platform/external_url_launcher.dart';
 import '../../shared/widgets/orexray_update_dialog.dart';
 import '../../platform/windows/windows_elevation_controller.dart';
 import '../../shared/theme/orex_palette.dart';
@@ -27,8 +28,22 @@ class AboutScreen extends StatelessWidget {
   final TunnelController tunnel;
   final OrexRayUpdates? updates;
 
+  Future<void> _openCommit(BuildContext context, Uri url) async {
+    try {
+      await ExternalUrlLauncher.open(url.toString());
+    } on Exception catch (error) {
+      if (!context.mounted) return;
+      OrexNotice.show(
+        context,
+        SnackBar(content: Text('Failed to open the link: {}'.trf([error]))),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final revision = appVersion.shortRevision;
+    final commitUrl = appVersion.commitUrl;
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
@@ -48,7 +63,26 @@ class AboutScreen extends StatelessWidget {
             ListTile(
               leading: Icon(Icons.apps_rounded, color: OrexPalette.of(context).accent),
               title: const Text('OrexRay'),
-              subtitle: Text(appVersion.settingsSubtitle),
+              subtitle: revision == null
+                  ? Text(appVersion.settingsSubtitle)
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(appVersion.settingsSubtitle),
+                        Text(revision, textDirection: TextDirection.ltr),
+                      ],
+                    ),
+              isThreeLine: revision != null,
+              trailing: commitUrl == null
+                  ? null
+                  : const Tooltip(
+                      message: 'GitHub',
+                      child: Icon(Icons.open_in_new_rounded),
+                    ),
+              onTap: commitUrl == null
+                  ? null
+                  : () => _openCommit(context, commitUrl),
             ),
             if (updates != null) ...[
               const Divider(height: 1),
@@ -108,7 +142,7 @@ class AboutScreen extends StatelessWidget {
               mouseCursor: SystemMouseCursors.click,
               onTap: () async {
                 await Clipboard.setData(
-                  ClipboardData(text: 'OrexRay ${appVersion.label}'),
+                  ClipboardData(text: appVersion.diagnosticLabel),
                 );
                 if (context.mounted) {
                   OrexNotice.show(

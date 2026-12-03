@@ -106,6 +106,12 @@ try {
     Invoke-NativeCommand -FilePath 'flutter' -ArgumentList @('test', '--no-pub')
   }
 
+  if (-not $ReuseFlutterBuilds) {
+    $Revision = Get-OrexRayBuildRevision
+    $VersionArgs += "--dart-define=OREXRAY_BUILD_REVISION=$Revision"
+    Write-Host "Revision: $Revision"
+  }
+
   if ($Platform -in @('all', 'android')) {
     Write-Host ''
     Write-Host "=== Android $Mode ==="

@@ -12,3 +12,16 @@ function Get-OrexRayVersion {
     BuildNumber = $Match.Groups['build'].Value
   }
 }
+
+function Get-OrexRayBuildRevision {
+  $RepoRoot = Split-Path -Parent $PSScriptRoot
+  $Commit = git -C $RepoRoot rev-parse --verify HEAD
+  if ($LASTEXITCODE -ne 0 -or $Commit -cnotmatch '^[0-9a-f]{40}$') {
+    throw 'Could not resolve the Git commit for this build.'
+  }
+
+  $Changes = git -C $RepoRoot status --porcelain
+  if ($LASTEXITCODE -ne 0) { throw 'Could not determine whether the checkout is clean.' }
+  if ($Changes) { return "$Commit-dirty" }
+  return $Commit
+}
