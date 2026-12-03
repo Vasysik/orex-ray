@@ -222,16 +222,18 @@ if ($Area -eq 'battery-measure') {
   $After = Get-BatteryMeasurement
   $Unplugged = $Before.PowerSources.Count -gt 0 -and $After.PowerSources.Count -gt 0 -and
     ($Before.PowerSources.Values -notcontains $true) -and ($After.PowerSources.Values -notcontains $true)
-  $ChargeDelta = if ($Unplugged -and $null -ne $Before.ChargeCounterMicroAh -and
+  $ChargeDelta = $null
+  if ($Unplugged -and $null -ne $Before.ChargeCounterMicroAh -and
       $null -ne $After.ChargeCounterMicroAh) {
-    $Before.ChargeCounterMicroAh - $After.ChargeCounterMicroAh
+    $ChargeDelta = $Before.ChargeCounterMicroAh - $After.ChargeCounterMicroAh
   }
-  $WakeDelta = if ($Unplugged -and $Before.BatterystatsStartEpochMs -gt 0 -and
+  $WakeDelta = $null
+  if ($Unplugged -and $Before.BatterystatsStartEpochMs -gt 0 -and
       $Before.BatterystatsStartEpochMs -eq $After.BatterystatsStartEpochMs -and
       $null -ne $Before.PartialWakelockCumulativeMs -and
       $null -ne $After.PartialWakelockCumulativeMs -and
       $After.PartialWakelockCumulativeMs -ge $Before.PartialWakelockCumulativeMs) {
-    $After.PartialWakelockCumulativeMs - $Before.PartialWakelockCumulativeMs
+    $WakeDelta = $After.PartialWakelockCumulativeMs - $Before.PartialWakelockCumulativeMs
   }
   New-Item -ItemType Directory -Force -Path $OutputRoot | Out-Null
   $ReportPath = Join-Path $OutputRoot "orexray-battery-$BatteryScenario-$(Get-Date -Format 'yyyyMMdd-HHmmss-fff').json"
