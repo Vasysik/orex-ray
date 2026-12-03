@@ -53,17 +53,6 @@ constexpr LONG kMinimumWindowHeightDip = 360;
 constexpr LONG kMaximumStoredWindowDimension = 100000;
 constexpr int kMaxThemeIconSize = 64;
 
-Microsoft::WRL::ComPtr<ITaskbarList> OpenTaskbarList() {
-  Microsoft::WRL::ComPtr<ITaskbarList> taskbar;
-  if (FAILED(CoCreateInstance(CLSID_TaskbarList, nullptr,
-                              CLSCTX_INPROC_SERVER,
-                              IID_PPV_ARGS(taskbar.GetAddressOf()))) ||
-      FAILED(taskbar->HrInit())) {
-    return {};
-  }
-  return taskbar;
-}
-
 HICON CreateThemeWindowIcon(const std::vector<std::uint8_t>& rgba, int width,
                             int height) {
   const int size = std::min(width, height);
@@ -984,12 +973,6 @@ bool FlutterWindow::OnCreate() {
           return;
         }
 
-        if (call.method_name() == "refreshTaskbarIcon") {
-          RefreshTaskbarIcon();
-          result->Success();
-          return;
-        }
-
         if (call.method_name() == "setWindowIcon") {
           if (call.arguments() == nullptr || call.arguments()->IsNull()) {
             SetWindowIcon(nullptr);
@@ -1198,7 +1181,6 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
-  ClearTaskbarRegistration();
   SetWindowIcon(nullptr);
   SaveWindowPlacement();
   KillTimer(GetHandle(), kExitFallbackTimerId);
@@ -1221,30 +1203,6 @@ void FlutterWindow::SetWindowIcon(HICON icon) {
   }
   if (window_icon_ != nullptr) DestroyIcon(window_icon_);
   window_icon_ = icon;
-}
-
-void FlutterWindow::RefreshTaskbarIcon() {
-  const HWND window = GetHandle();
-  if (window == nullptr || !IsWindowVisible(window) || exit_request_pending_ ||
-      exit_requested_) {
-    return;
-  }
-  auto taskbar = OpenTaskbarList();
-  if (!taskbar || FAILED(taskbar->DeleteTab(window))) return;
-  taskbar_registered_window_ = nullptr;
-  // Explorer can keep a running button's artwork even after the shortcut and
-  // window icon changed. Re-add the same HWND to make it read both again.
-  if (FAILED(taskbar->AddTab(window))) return;
-  taskbar_registered_window_ = window;
-  if (GetForegroundWindow() == window) taskbar->ActivateTab(window);
-}
-
-void FlutterWindow::ClearTaskbarRegistration() {
-  if (taskbar_registered_window_ == nullptr) return;
-  if (auto taskbar = OpenTaskbarList()) {
-    taskbar->DeleteTab(taskbar_registered_window_);
-  }
-  taskbar_registered_window_ = nullptr;
 }
 
 LRESULT FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
@@ -1283,7 +1241,6 @@ LRESULT FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   if (message == WM_CLOSE) {
     SaveWindowPlacement();
     if (close_to_tray_ && !exit_requested_ && !exit_request_pending_) {
-      ClearTaskbarRegistration();
       ShowWindow(hwnd, SW_HIDE);
       return 0;
     }
@@ -1315,7 +1272,6 @@ LRESULT FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   }
 
   if (taskbar_created_message_ != 0 && message == taskbar_created_message_) {
-    taskbar_registered_window_ = nullptr;
     tray_icon_.ReAdd();
     return 0;
   }
