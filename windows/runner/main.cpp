@@ -12,10 +12,15 @@
 
 namespace {
 
+constexpr wchar_t kWindowClassName[] = L"FLUTTER_RUNNER_WIN32_WINDOW";
+#ifdef OREXRAY_DEBUG_RUNNER
+constexpr wchar_t kSingleInstanceMutex[] = L"Local\\OrexRay.Dev.SingleInstance";
+constexpr wchar_t kWindowTitle[] = L"OrexRay Dev";
+#else
 constexpr wchar_t kSingleInstanceMutex[] =
     L"Local\\OrexRay.SingleInstance.5A3EA2E2-91F2-4DC7-94D4-4E0B4C5586B2";
-constexpr wchar_t kWindowClassName[] = L"FLUTTER_RUNNER_WIN32_WINDOW";
 constexpr wchar_t kWindowTitle[] = L"OrexRay";
+#endif
 
 
 bool HasCommandLineFlag(const wchar_t* expected) {
@@ -115,7 +120,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   FlutterWindow window(project, auto_start);
   Win32Window::Point origin(10, 10);
-  Win32Window::Size size(1280, 800);
+  Win32Window::Size size(980, 800);
   if (!window.Create(kWindowTitle, origin, size)) {
     orexray::CloseChildProcessJob();
     ::CoUninitialize();

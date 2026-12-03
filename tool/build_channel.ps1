@@ -6,6 +6,8 @@ param(
   [ValidateSet('all', 'android', 'windows')]
   [string]$Platform = 'all',
 
+  [ValidatePattern('^[1-9]\d*$')]
+  [string]$CandidateNumber,
   [switch]$SkipChecks,
   [switch]$ReuseFlutterBuilds
 )
@@ -14,6 +16,7 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+. (Join-Path $PSScriptRoot 'release_version.ps1')
 
 function Invoke-NativeCommand {
   param(
@@ -27,28 +30,32 @@ function Invoke-NativeCommand {
   }
 }
 
-function Get-OrexRayVersion {
-  $VersionMatch = [regex]::Match(
-    (Get-Content (Join-Path $RepoRoot 'pubspec.yaml') -Raw),
-    '(?m)^version:\s*(\d+)\.(\d+)\.(\d+)\+(\d+)\s*$'
-  )
-  if (-not $VersionMatch.Success) {
-    throw 'pubspec.yaml must contain version: X.Y.Z+N'
-  }
-
-  return [pscustomobject]@{
-    VersionName = '{0}.{1}.{2}' -f `
-      $VersionMatch.Groups[1].Value, `
-      $VersionMatch.Groups[2].Value, `
-      $VersionMatch.Groups[3].Value
-    BuildNumber = $VersionMatch.Groups[4].Value
-  }
-}
-
 function Remove-ArtifactPattern {
   param([Parameter(Mandatory = $true)][string]$Pattern)
   Get-ChildItem -Path $OutputDir -Filter $Pattern -File -ErrorAction SilentlyContinue |
     Remove-Item -Force
+}
+
+function Get-AndroidAapt {
+  $SdkPaths = @($env:ANDROID_HOME, $env:ANDROID_SDK_ROOT)
+  $LocalProperties = Join-Path $RepoRoot 'android\local.properties'
+  if (Test-Path -LiteralPath $LocalProperties) {
+    $SdkLine = Select-String -LiteralPath $LocalProperties -Pattern '^sdk\.dir=(.*)$'
+    if ($SdkLine) {
+      $SdkPaths += $SdkLine.Matches[0].Groups[1].Value.Replace('\\', '\').Replace('\:', ':')
+    }
+  }
+  $SdkPaths += (Join-Path $env:LOCALAPPDATA 'Android\Sdk')
+  foreach ($SdkPath in ($SdkPaths | Where-Object { $_ })) {
+    $Aapt = Get-ChildItem -LiteralPath (Join-Path $SdkPath 'build-tools') -Directory -ErrorAction SilentlyContinue |
+      Where-Object { $_.Name -match '^\d+\.\d+\.\d+$' } |
+      Sort-Object { [version]$_.Name } -Descending |
+      ForEach-Object { Join-Path $_.FullName 'aapt.exe' } |
+      Where-Object { Test-Path -LiteralPath $_ } |
+      Select-Object -First 1
+    if ($Aapt) { return $Aapt }
+  }
+  throw 'Android SDK build-tools with aapt.exe are required for release APK verification.'
 }
 
 function Publish-Artifact {
@@ -70,8 +77,17 @@ function Publish-Artifact {
 Push-Location $RepoRoot
 try {
   $Version = Get-OrexRayVersion
-  $Release = "$($Version.VersionName)+$($Version.BuildNumber)"
-  $OutputDir = Join-Path $RepoRoot "dist\$Mode\$Release"
+  $Release = $Version.Label
+  $ArtifactChannel = $Mode
+  if ($CandidateNumber) {
+    if ($Mode -ne 'release' -or $ReuseFlutterBuilds) {
+      throw 'A release candidate requires fresh release builds.'
+    }
+    $Release = "$($Version.VersionName)-rc.$CandidateNumber"
+    $ArtifactChannel = 'rc'
+  }
+  $VersionArgs = @("--build-name=$($Version.VersionName)", "--build-number=$($Version.BuildNumber)")
+  $OutputDir = Join-Path $RepoRoot "dist\$ArtifactChannel\$Release"
   New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
 
   Write-Host '========================================'
@@ -85,8 +101,15 @@ try {
     Write-Host ''
     Write-Host '=== Quality gate ==='
     Invoke-NativeCommand -FilePath 'flutter' -ArgumentList @('pub', 'get')
+    Invoke-NativeCommand -FilePath 'dart' -ArgumentList @('run', 'tool/check_preset_manifest.dart')
     Invoke-NativeCommand -FilePath 'flutter' -ArgumentList @('analyze', '--no-pub')
     Invoke-NativeCommand -FilePath 'flutter' -ArgumentList @('test', '--no-pub')
+  }
+
+  if (-not $ReuseFlutterBuilds) {
+    $Revision = Get-OrexRayBuildRevision
+    $VersionArgs += "--dart-define=OREXRAY_BUILD_REVISION=$Revision"
+    Write-Host "Revision: $Revision"
   }
 
   if ($Platform -in @('all', 'android')) {
@@ -94,19 +117,17 @@ try {
     Write-Host "=== Android $Mode ==="
     if ($Mode -eq 'debug') {
       Remove-ArtifactPattern -Pattern "OrexRay-$Release-debug*.apk"
-    } else {
-      Remove-ArtifactPattern -Pattern "OrexRay-$Release-*.apk"
     }
 
     if (-not $ReuseFlutterBuilds) {
       if ($Mode -eq 'debug') {
-        Invoke-NativeCommand -FilePath 'flutter' -ArgumentList @(
+        Invoke-NativeCommand -FilePath 'flutter' -ArgumentList (@(
           'build', 'apk', '--debug', '--no-pub'
-        )
+        ) + $VersionArgs)
       } else {
-        Invoke-NativeCommand -FilePath 'flutter' -ArgumentList @(
+        Invoke-NativeCommand -FilePath 'flutter' -ArgumentList (@(
           'build', 'apk', '--release', '--split-per-abi', '--no-pub'
-        )
+        ) + $VersionArgs)
       }
     }
 
@@ -116,11 +137,24 @@ try {
         -Source $DebugApk `
         -Name "OrexRay-$Release-debug.apk" | Out-Null
     } else {
+      $Aapt = Get-AndroidAapt
       $AndroidArtifacts = @(
-        @{ Source = 'app-arm64-v8a-release.apk'; Abi = 'arm64-v8a' },
-        @{ Source = 'app-armeabi-v7a-release.apk'; Abi = 'armeabi-v7a' },
-        @{ Source = 'app-x86_64-release.apk'; Abi = 'x86_64' }
+        @{ Source = 'app-arm64-v8a-release.apk'; Abi = 'arm64-v8a'; AbiOffset = 2000 },
+        @{ Source = 'app-armeabi-v7a-release.apk'; Abi = 'armeabi-v7a'; AbiOffset = 1000 },
+        @{ Source = 'app-x86_64-release.apk'; Abi = 'x86_64'; AbiOffset = 4000 }
       )
+      foreach ($Artifact in $AndroidArtifacts) {
+        $Source = Join-Path $RepoRoot "build\app\outputs\flutter-apk\$($Artifact.Source)"
+        $Badging = & $Aapt dump badging $Source
+        if ($LASTEXITCODE -ne 0) { throw "Could not inspect APK: $Source" }
+        $Code = $Artifact.AbiOffset + [int]$Version.BuildNumber
+        $ExpectedPackage = "package: name='ru.orex.ray' versionCode='$Code' versionName='$($Version.VersionName)'"
+        $ExpectedAbi = "native-code: '$($Artifact.Abi)'"
+        if (-not ($Badging | Where-Object { $_.StartsWith($ExpectedPackage) }) -or
+            $Badging -notcontains $ExpectedAbi) {
+          throw "Unexpected APK metadata in $Source. Expected: $ExpectedPackage, $ExpectedAbi"
+        }
+      }
       foreach ($Artifact in $AndroidArtifacts) {
         $Source = Join-Path $RepoRoot "build\app\outputs\flutter-apk\$($Artifact.Source)"
         Publish-Artifact `
@@ -143,9 +177,9 @@ try {
     $WindowsRunnerDir = Join-Path $RepoRoot "build\windows\x64\runner\$Configuration"
 
     if (-not $ReuseFlutterBuilds) {
-      Invoke-NativeCommand -FilePath 'flutter' -ArgumentList @(
+      Invoke-NativeCommand -FilePath 'flutter' -ArgumentList (@(
         'build', 'windows', "--$Mode", '--no-pub'
-      )
+      ) + $VersionArgs)
     } elseif (-not (Test-Path $WindowsRunnerDir)) {
       throw "Reusable Windows build was not found: $WindowsRunnerDir"
     }
@@ -173,6 +207,10 @@ try {
       }
 
       $VersionInfo = "$($Version.VersionName).$($Version.BuildNumber)"
+      $Runner = Get-Item -LiteralPath (Join-Path $WindowsRunnerDir 'orex_ray.exe')
+      if ($Runner.VersionInfo.FileVersionRaw.ToString() -ne $VersionInfo) {
+        throw "Unexpected Windows executable version. Expected $VersionInfo."
+      }
       Invoke-NativeCommand -FilePath $Iscc -ArgumentList @(
         "/DMyAppVersion=$Release",
         "/DMyAppVersionInfo=$VersionInfo",

@@ -1,7 +1,10 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import '../core/app_version.dart';
 import '../core/update/orexray_updates.dart';
@@ -20,6 +23,15 @@ import '../shared/theme/orex_theme.dart';
 import '../shared/theme/orex_palette.dart';
 import '../shared/widgets/squirrel_mascot.dart';
 import '../shared/theme/theme_controller.dart';
+import '../shared/l10n/orex_l10n.dart';
+
+String get orexRayWindowTitle => Platform.isAndroid
+    ? switch ((kDebugMode, kProfileMode)) {
+        (true, _) => 'OrexRay Debug',
+        (_, true) => 'OrexRay Profile',
+        _ => 'OrexRay',
+      }
+    : 'OrexRay';
 
 class OrexRayApp extends StatefulWidget {
   const OrexRayApp({
@@ -31,6 +43,7 @@ class OrexRayApp extends StatefulWidget {
     required this.geoData,
     this.appVersion = OrexAppVersion.fallback,
     this.tunnelEngine,
+    this.onFirstFrame,
   });
 
   final ThemeController theme;
@@ -41,11 +54,16 @@ class OrexRayApp extends StatefulWidget {
   final OrexAppVersion appVersion;
   final TunnelEngine? tunnelEngine;
 
+  /// Fired once the shell has painted its first settled frames; the bootstrap
+  /// keeps the splash window on top until then.
+  final VoidCallback? onFirstFrame;
+
   @override
   State<OrexRayApp> createState() => _OrexRayAppState();
 }
 
 class _OrexRayAppState extends State<OrexRayApp> with WidgetsBindingObserver {
+  static const _androidTunnelChannel = MethodChannel('ru.orex.ray/tunnel');
   late final TunnelController _tunnel = TunnelController(
     engine: widget.tunnelEngine ??
         createTunnelEngine(
@@ -63,12 +81,15 @@ class _OrexRayAppState extends State<OrexRayApp> with WidgetsBindingObserver {
   bool? _lastStatsUiActive;
   int? _lastSubscriptionAutoUpdateHours;
   int? _lastSubscriptionMetadataRefreshMinutes;
+  String? _lastAndroidThemeIcon;
+  String? _lastAndroidLauncherIcon;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    widget.theme.addListener(_refresh);
+    widget.theme.addListener(_onThemeChanged);
+    OrexL10n.instance.addListener(_refresh);
     widget.connectionSettings.addListener(_syncPlatformStartupSettings);
     if (Platform.isWindows) {
       _windowsLifecycle = WindowsLifecycleController(
@@ -79,7 +100,12 @@ class _OrexRayAppState extends State<OrexRayApp> with WidgetsBindingObserver {
       unawaited(_windowsLifecycle!.initialize());
     }
     _syncPlatformStartupSettings();
+    _notifyFirstFrameWhenSettled();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _syncAndroidThemeIcon();
+        _syncAndroidLauncherIcon();
+      }
       _syncStatsUiActivity(WidgetsBinding.instance.lifecycleState);
       unawaited(_initializeUpdates());
       _refreshSubscriptionStateIfDue();
@@ -97,11 +123,44 @@ class _OrexRayAppState extends State<OrexRayApp> with WidgetsBindingObserver {
     });
   }
 
+  /// Android reveals the ready shell after its first frame. Windows waits for
+  /// its initial layout to settle and caps that wait if a frame never arrives.
+  void _notifyFirstFrameWhenSettled() {
+    final callback = widget.onFirstFrame;
+    if (callback == null) return;
+    if (Platform.isAndroid) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) callback();
+      });
+      return;
+    }
+    var frames = 0;
+    void tick() {
+      if (!mounted) return;
+      frames++;
+      if (frames >= 2) {
+        Timer(const Duration(milliseconds: 280), () {
+          if (mounted) callback();
+        });
+      } else {
+        WidgetsBinding.instance.addPostFrameCallback((_) => tick());
+      }
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) => tick());
+    Timer(const Duration(milliseconds: 1500), () {
+      if (mounted) callback();
+    });
+  }
+
   Future<void> _initializeUpdates() async {
     final updates = await OrexRayUpdates.create(widget.appVersion);
-    if (!mounted) { updates.dispose(); return; }
+    if (!mounted) {
+      updates.dispose();
+      return;
+    }
     setState(() => _updates = updates);
-    await updates.check();
+    await updates.checkAutomatically();
   }
 
   void _syncPlatformStartupSettings() {
@@ -136,6 +195,8 @@ class _OrexRayAppState extends State<OrexRayApp> with WidgetsBindingObserver {
     _syncStatsUiActivity(state);
     if (state == AppLifecycleState.resumed) {
       _refreshSubscriptionStateIfDue();
+    } else if (state == AppLifecycleState.paused && Platform.isAndroid) {
+      _syncAndroidLauncherIcon();
     }
   }
 
@@ -170,12 +231,69 @@ class _OrexRayAppState extends State<OrexRayApp> with WidgetsBindingObserver {
     unawaited(_tunnel.setStatsUiActive(active));
   }
 
+  @override
+  void didChangeLocales(List<Locale>? locales) {
+    if (OrexL10n.instance.language == 'system') _refresh();
+  }
+
   void _refresh() => setState(() {});
+
+  void _onThemeChanged() {
+    _refresh();
+    _syncAndroidThemeIcon();
+    _syncAndroidLauncherIcon();
+  }
+
+  void _syncAndroidThemeIcon() {
+    if (!Platform.isAndroid) return;
+    final icon = _androidThemeIcon;
+    if (_lastAndroidThemeIcon == icon) return;
+    _lastAndroidThemeIcon = icon;
+    unawaited(_applyAndroidThemeIcon(icon));
+  }
+
+  String get _androidThemeIcon {
+    final theme = widget.theme.selectedTheme;
+    return theme != null && theme.builtin ? theme.id : 'preset_classic';
+  }
+
+  void _syncAndroidLauncherIcon() {
+    if (!Platform.isAndroid) return;
+    final icon = widget.theme.launcherIconFollowsTheme
+        ? _androidThemeIcon
+        : 'preset_classic';
+    if (_lastAndroidLauncherIcon == icon) return;
+    _lastAndroidLauncherIcon = icon;
+    unawaited(_applyAndroidLauncherIcon(icon));
+  }
+
+  Future<void> _applyAndroidLauncherIcon(String icon) async {
+    try {
+      final applied = await _androidTunnelChannel.invokeMethod<bool>(
+          'setLauncherIcon', icon);
+      if (applied != true && _lastAndroidLauncherIcon == icon) {
+        _lastAndroidLauncherIcon = null;
+      }
+    } on PlatformException catch (error) {
+      if (_lastAndroidLauncherIcon == icon) _lastAndroidLauncherIcon = null;
+      debugPrint('Could not change the Android launcher icon: ${error.code}');
+    }
+  }
+
+  Future<void> _applyAndroidThemeIcon(String icon) async {
+    try {
+      await _androidTunnelChannel.invokeMethod<void>('setThemeIcon', icon);
+    } on PlatformException catch (error) {
+      if (_lastAndroidThemeIcon == icon) _lastAndroidThemeIcon = null;
+      debugPrint('Could not change the Android app icon: ${error.code}');
+    }
+  }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    widget.theme.removeListener(_refresh);
+    widget.theme.removeListener(_onThemeChanged);
+    OrexL10n.instance.removeListener(_refresh);
     widget.connectionSettings.removeListener(_syncPlatformStartupSettings);
     _windowsLifecycle?.dispose();
     _updates?.dispose();
@@ -187,8 +305,9 @@ class _OrexRayAppState extends State<OrexRayApp> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'OrexRay',
-      theme: OrexTheme.withColors(Brightness.light, widget.theme.colors).copyWith(
+      title: orexRayWindowTitle,
+      theme:
+          OrexTheme.withColors(Brightness.light, widget.theme.colors).copyWith(
         extensions: [
           OrexPalette.resolve(Brightness.light, widget.theme.colors),
           OrexGlassAppearance(
@@ -203,7 +322,8 @@ class _OrexRayAppState extends State<OrexRayApp> with WidgetsBindingObserver {
           ),
         ],
       ),
-      darkTheme: OrexTheme.withColors(Brightness.dark, widget.theme.colors).copyWith(
+      darkTheme:
+          OrexTheme.withColors(Brightness.dark, widget.theme.colors).copyWith(
         extensions: [
           OrexPalette.resolve(Brightness.dark, widget.theme.colors),
           OrexGlassAppearance(
@@ -220,7 +340,16 @@ class _OrexRayAppState extends State<OrexRayApp> with WidgetsBindingObserver {
       ),
       themeMode: widget.theme.activeTheme == null
           ? ThemeMode.dark
-          : (widget.theme.activeTheme!.light ? ThemeMode.light : ThemeMode.dark),
+          : (widget.theme.activeTheme!.light
+              ? ThemeMode.light
+              : ThemeMode.dark),
+      locale: OrexL10n.instance.locale,
+      supportedLocales: OrexL10n.supportedLocales,
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
       home: AppShell(
         tunnel: _tunnel,
         profiles: widget.profiles,

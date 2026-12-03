@@ -7,6 +7,7 @@ import '../../shared/theme/orex_palette.dart';
 import '../../shared/theme/simple_theme_profile.dart';
 import '../../shared/theme/theme_controller.dart';
 import '../../shared/widgets/settings_section.dart';
+import '../../shared/l10n/orex_l10n.dart';
 
 /// Inline controls for a transient app-wide theme draft. Navigating away does
 /// not dispose the draft: the entire application uses it until Save / Cancel.
@@ -163,12 +164,12 @@ class _SimpleThemeEditorScreenState extends State<SimpleThemeEditorScreen> {
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: DecoratedBox(
-                            decoration: const BoxDecoration(
+                            decoration: BoxDecoration(
                               gradient: LinearGradient(
                                 colors: [Colors.white, Colors.transparent],
                               ),
                             ),
-                            child: const DecoratedBox(
+                            child: DecoratedBox(
                               decoration: BoxDecoration(
                                 gradient: LinearGradient(
                                   begin: Alignment.topCenter,
@@ -198,9 +199,9 @@ class _SimpleThemeEditorScreenState extends State<SimpleThemeEditorScreen> {
                   );
                 }),
                 const SizedBox(height: 12),
-                const Align(
+                Align(
                   alignment: Alignment.centerLeft,
-                  child: Text('Оттенок'),
+                  child: Text('Tint'.tr),
                 ),
                 Container(
                   height: 12,
@@ -218,7 +219,7 @@ class _SimpleThemeEditorScreenState extends State<SimpleThemeEditorScreen> {
                   onChanged: (hue) => change(picker.withHue(hue)),
                 ),
                 Row(children: [
-                  const Text('Непрозрачность'),
+                  Text('Opacity'.tr),
                   Expanded(child: Slider(
                     value: picker.alpha,
                     onChanged: (alpha) => change(picker.withAlpha(alpha)),
@@ -239,11 +240,11 @@ class _SimpleThemeEditorScreenState extends State<SimpleThemeEditorScreen> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('Отмена'),
+                child: Text('Cancel'.tr),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(dialogContext, picker.toColor()),
-                child: const Text('Применить'),
+                child: Text('Apply'.tr),
               ),
             ],
           );
@@ -262,12 +263,12 @@ class _SimpleThemeEditorScreenState extends State<SimpleThemeEditorScreen> {
 
   Future<void> _chooseMascot() async {
     try {
-      final file = await openFile(acceptedTypeGroups: const [
-        XTypeGroup(label: 'Изображение', extensions: ['png', 'jpg', 'jpeg', 'webp']),
+      final file = await openFile(acceptedTypeGroups: [
+        XTypeGroup(label: 'Image'.tr, extensions: ['png', 'jpg', 'jpeg', 'webp']),
       ]);
       if (file == null) return;
       if (await file.length() > ThemeController.maxMascotBytes) {
-        throw const FormatException('Маскот больше 6 МБ');
+        throw FormatException('The mascot is larger than 6 MB'.tr);
       }
       final bytes = await file.readAsBytes();
       if (!mounted) return;
@@ -279,7 +280,7 @@ class _SimpleThemeEditorScreenState extends State<SimpleThemeEditorScreen> {
     } on Object catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Не удалось загрузить картинку: $error')),
+          SnackBar(content: Text('Failed to load the image: {}'.trf([error]))),
         );
       }
     }
@@ -290,7 +291,7 @@ class _SimpleThemeEditorScreenState extends State<SimpleThemeEditorScreen> {
     for (final role in OrexPalette.roles.keys) {
       if (_parseColor(_colors[role]!.text) == null) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Неверный HEX: ${OrexPalette.roles[role]}')),
+          SnackBar(content: Text('Invalid HEX: {}'.trf([OrexPalette.roles[role]]))),
         );
         return;
       }
@@ -316,7 +317,7 @@ class _SimpleThemeEditorScreenState extends State<SimpleThemeEditorScreen> {
     } on Object catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Не удалось сохранить: $error')),
+          SnackBar(content: Text('Failed to save: {}'.trf([error]))),
         );
       }
     } finally {
@@ -350,26 +351,25 @@ class _SimpleThemeEditorScreenState extends State<SimpleThemeEditorScreen> {
     return Center(child: ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 740),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Padding(
+        Padding(
           padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Text('Изменения сразу видны во всём OrexRay. Можно перейти '
-              'в другие разделы и вернуться сюда. «Назад к темам» отменяет '
-              'несохранённые изменения.'),
+          child: Text('Changes are instantly visible across OrexRay. You can switch to other sections and come back. "Back to themes" discards unsaved changes.'.tr),
         ),
         const SizedBox(height: 12),
-        SettingsSection(title: 'Общее', children: [
+        SettingsSection(title: 'General'.tr, children: [
           Padding(
             padding: const EdgeInsets.all(16),
             child: TextField(
               controller: _name,
               maxLength: 80,
               onChanged: (_) => _applyLive(),
-              decoration: const InputDecoration(labelText: 'Название темы'),
+              decoration: InputDecoration(labelText: 'Theme name'.tr),
             ),
           ),
           SwitchListTile(
-            title: const Text('Светлое оформление'),
-            subtitle: const Text('Использовать светлые элементы интерфейса'),
+            secondary: const Icon(Icons.light_mode_outlined),
+            title: Text('Light appearance'.tr),
+            subtitle: Text('Use light interface elements'.tr),
             value: _light,
             onChanged: (value) {
               setState(() => _light = value);
@@ -378,7 +378,7 @@ class _SimpleThemeEditorScreenState extends State<SimpleThemeEditorScreen> {
           ),
         ]),
         const SizedBox(height: 16),
-        SettingsSection(title: 'Палитра', children: [
+        SettingsSection(title: 'Palette'.tr, children: [
           Padding(
             padding: const EdgeInsets.all(12),
             child: Wrap(spacing: 12, runSpacing: 12, children: [
@@ -390,10 +390,10 @@ class _SimpleThemeEditorScreenState extends State<SimpleThemeEditorScreen> {
                   decoration: InputDecoration(
                     labelText: OrexPalette.roles[role],
                     errorText: _parseColor(_colors[role]!.text) == null
-                        ? 'HEX: #RRGGBB или #AARRGGBB'
+                        ? 'HEX: #RRGGBB or #AARRGGBB'.tr
                         : null,
                     prefixIcon: IconButton(
-                      tooltip: 'Выбрать цвет из палитры',
+                      tooltip: 'Pick a color from the palette'.tr,
                       onPressed: () => _chooseColor(role),
                       icon: Container(
                         width: 22, height: 22,
@@ -412,11 +412,12 @@ class _SimpleThemeEditorScreenState extends State<SimpleThemeEditorScreen> {
           ),
         ]),
         const SizedBox(height: 16),
-        SettingsSection(title: 'Стекло', children: [
+        SettingsSection(title: 'Glass'.tr, children: [
           SwitchListTile(
             key: const ValueKey('theme-glass-enabled'),
-            title: const Text('Использовать стекло в этой теме'),
-            subtitle: const Text('Выключает размытие, прозрачность и свечение'),
+            secondary: const Icon(Icons.blur_on_rounded),
+            title: Text('Use glass in this theme'.tr),
+            subtitle: Text('Disables blur, transparency and glow'.tr),
             value: _glassEnabled,
             onChanged: (enabled) {
               setState(() => _glassEnabled = enabled);
@@ -424,30 +425,30 @@ class _SimpleThemeEditorScreenState extends State<SimpleThemeEditorScreen> {
             },
           ),
           if (_glassEnabled) ...[
-            _slider('Прозрачность панелей', 1 - _opacity, 0.05, 0.85,
+            _slider('Panel transparency'.tr, 1 - _opacity, 0.05, 0.85,
               '${((1 - _opacity) * 100).round()}%',
               (value) => _opacity = 1 - value, divisions: 16),
-            _slider('Размытие', _blur, 0, 36, '${_blur.round()} px',
+            _slider('Blur'.tr, _blur, 0, 36, '${_blur.round()} px',
               (value) => _blur = value, divisions: 36),
-            _slider('Затенение / свечение', _glow, -0.85, 0.85,
+            _slider('Shading / glow'.tr, _glow, -0.85, 0.85,
               '${(_glow * 100).round() > 0 ? '+' : ''}${(_glow * 100).round()}%',
               (value) => _glow = value, divisions: 34),
           ],
         ]),
         const SizedBox(height: 16),
-        SettingsSection(title: 'Маскот', children: [
+        SettingsSection(title: 'Mascot'.tr, children: [
           ListTile(
             key: const ValueKey('theme-mascot-picker'),
             leading: const Icon(Icons.upload_file_rounded),
-            title: const Text('Выбрать изображение'),
-            subtitle: const Text('PNG, JPEG или WebP до 6 МБ'),
+            title: Text('Choose an image'.tr),
+            subtitle: Text('PNG, JPEG or WebP up to 6 MB'.tr),
             onTap: _chooseMascot,
           ),
           if (_selectedImage != null ||
               (!_resetMascot && widget.initial.mascotPath.isNotEmpty))
             ListTile(
               leading: const Icon(Icons.restore),
-              title: const Text('Вернуть стандартную белочку'),
+              title: Text('Restore the default squirrel'.tr),
               onTap: () {
                 setState(() {
                   _resetMascot = true;
@@ -461,13 +462,13 @@ class _SimpleThemeEditorScreenState extends State<SimpleThemeEditorScreen> {
         Row(children: [
           OutlinedButton(
             onPressed: _saving ? null : widget.onClose,
-            child: const Text('Отменить'),
+            child: Text('Cancel'.tr),
           ),
           const SizedBox(width: 12),
           Expanded(child: FilledButton.icon(
             onPressed: _saving ? null : _save,
             icon: const Icon(Icons.check_rounded),
-            label: const Text('Сохранить тему'),
+            label: Text('Save theme'.tr),
           )),
         ]),
       ]),

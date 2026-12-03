@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/app_version.dart';
 import '../../core/update/orexray_updates.dart';
@@ -27,6 +29,7 @@ import '../home/tunnel_controller.dart';
 import '../network/network_screen.dart';
 import '../profiles/profiles_screen.dart';
 import '../settings/more_screen.dart';
+import '../../shared/l10n/orex_l10n.dart';
 
 
 class _DesktopNavDestination {
@@ -162,6 +165,7 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
+  static const _profilesIndex = 1;
   static const _appsIndex = 3;
   static const _networkIndex = 4;
   static const _geoDataIndex = 5;
@@ -174,11 +178,17 @@ class _AppShellState extends State<AppShell> {
   int _index = 0;
   bool _appsPageLoaded = false;
 
+  // Pages are mounted lazily: building all eleven screens into the startup
+  // frame was a measurable source of first-launch jank. Once visited, a page
+  // stays mounted inside the IndexedStack and keeps its state.
+  final Set<int> _mountedPages = {0};
+
   void _selectPage(int index) {
     if (index == _appsIndex && !_appsPageLoaded) {
       _appsPageLoaded = true;
       unawaited(widget.appRouting.loadApps());
     }
+    _mountedPages.add(index);
     setState(() => _index = index);
   }
 
@@ -186,7 +196,11 @@ class _AppShellState extends State<AppShell> {
   Widget build(BuildContext context) {
     final pages = <Widget>[
       BackdropGroup(
-        child: HomeScreen(tunnel: widget.tunnel, active: _index == 0),
+        child: HomeScreen(
+          tunnel: widget.tunnel,
+          onOpenProfiles: () => _selectPage(_profilesIndex),
+          active: _index == 0,
+        ),
       ),
       BackdropGroup(
         child: ProfilesScreen(profiles: widget.profiles, tunnel: widget.tunnel),
@@ -264,47 +278,59 @@ class _AppShellState extends State<AppShell> {
               final desktopIndex =
                   desktopPageIndices.indexOf(normalizedPageIndex);
               final desktopDestinations = <_DesktopNavDestination>[
-                const _DesktopNavDestination(
+                _DesktopNavDestination(
                   Icons.power_settings_new_rounded,
-                  'Главная',
+                  'Home'.tr,
                 ),
-                const _DesktopNavDestination(Icons.storage_rounded, 'Профили'),
-                const _DesktopNavDestination(
+                _DesktopNavDestination(Icons.storage_rounded, 'Profiles'.tr),
+                _DesktopNavDestination(
                   Icons.route_rounded,
-                  'Подключение',
+                  'Connection'.tr,
                 ),
                 if (!Platform.isWindows)
-                  const _DesktopNavDestination(
+                  _DesktopNavDestination(
                     Icons.apps_rounded,
-                    'Приложения',
+                    'Apps'.tr,
                   ),
-                const _DesktopNavDestination(Icons.public_rounded, 'Сеть'),
-                const _DesktopNavDestination(
+                _DesktopNavDestination(Icons.public_rounded, 'Network'.tr),
+                _DesktopNavDestination(
                   Icons.travel_explore_rounded,
                   'GeoData',
                 ),
-                const _DesktopNavDestination(
+                _DesktopNavDestination(
                   Icons.battery_saver_rounded,
-                  'Фон',
+                  'Background'.tr,
                 ),
-                const _DesktopNavDestination(
+                _DesktopNavDestination(
                   Icons.palette_outlined,
-                  'Интерфейс',
+                  'Interface'.tr,
                 ),
-                const _DesktopNavDestination(
+                _DesktopNavDestination(
                   Icons.monitor_heart_outlined,
-                  'Диагностика',
+                  'Diagnostics'.tr,
                 ),
-                const _DesktopNavDestination(
+                _DesktopNavDestination(
                   Icons.info_outline_rounded,
-                  'О приложении',
+                  'About'.tr,
                 ),
               ];
               final mobileSelected = _index <= 2 ? _index : 3;
               final visiblePageIndex = desktop ? normalizedPageIndex : _index;
+              // The desktop-normalized target must exist even if the user
+              // arrived through the mobile "More" page.
+              _mountedPages.add(visiblePageIndex);
               final pageStack = IndexedStack(
                 index: visiblePageIndex,
-                children: pages,
+                children: [
+                  for (var i = 0; i < pages.length; i++)
+                    if (_mountedPages.contains(i))
+                      ExcludeFocus(
+                        excluding: i != visiblePageIndex,
+                        child: pages[i],
+                      )
+                    else
+                      const SizedBox.shrink(),
+                ],
               );
               final content = OrexResponsiveReveal(
                 layoutKey: desktop
@@ -321,11 +347,15 @@ class _AppShellState extends State<AppShell> {
               final navigationDuration =
                   OrexMotion.duration(context, OrexMotion.navigation);
 
-              return PopScope(
-                canPop: desktop || _index == 0,
+              final handlesBack =
+                  visiblePageIndex != 0 && (!desktop || Platform.isAndroid);
+              final shell = PopScope(
+                canPop: !handlesBack,
                 onPopInvokedWithResult: (didPop, _) {
-                  if (desktop || didPop || _index == 0) return;
-                  _selectPage(0);
+                  if (didPop || !handlesBack) return;
+                  final isMoreDetail =
+                      !desktop && _index >= _appsIndex && _index < _moreIndex;
+                  _selectPage(isMoreDetail ? _moreIndex : 0);
                 },
                 child: Stack(
                   fit: StackFit.expand,
@@ -354,11 +384,11 @@ class _AppShellState extends State<AppShell> {
                               child: ListTile(
                                 key: const ValueKey('orexray-update-banner'),
                                 leading: Icon(Icons.system_update_rounded, color: OrexPalette.of(context).accent),
-                                title: const Text('Доступна новая версия OrexRay'),
-                                subtitle: Text('Версия ${updates.available!.tag} · GitHub Releases'),
+                                title: Text('A new OrexRay version is available'.tr),
+                                subtitle: Text('Version {} · GitHub Releases'.trf([updates.available!.tag])),
                                 onTap: () => showOrexRayUpdateDialog(context, updates),
                                 trailing: IconButton(
-                                  tooltip: 'Скрыть уведомление',
+                                  tooltip: 'Hide notification'.tr,
                                   onPressed: updates.dismiss,
                                   icon: const Icon(Icons.close_rounded),
                                 ),
@@ -373,30 +403,31 @@ class _AppShellState extends State<AppShell> {
                         top: 12,
                         bottom: 12,
                         width: 132,
-                        child: ExcludeSemantics(
-                        excluding: !desktop,
-                        child: IgnorePointer(
-                          ignoring: !desktop,
-                          child: AnimatedSlide(
-                            duration: navigationDuration,
-                            curve: OrexMotion.curve,
-                            offset: desktop
-                                ? Offset.zero
-                                : const Offset(-1.16, 0),
-                            child: AnimatedOpacity(
+                        child: ExcludeFocus(
+                          excluding: !desktop,
+                          child: IgnorePointer(
+                            ignoring: !desktop,
+                            child: AnimatedSlide(
                               duration: navigationDuration,
                               curve: OrexMotion.curve,
-                              opacity: desktop ? 1 : 0,
-                              child: GlassPanel(
-                                key: const ValueKey(
-                                  'desktop-side-navigation-panel',
-                                ),
-                                borderRadius: 24,
-                                child: _DesktopSideNavigation(
-                                  selectedIndex: desktopIndex,
-                                  destinations: desktopDestinations,
-                                  onSelected: (value) => _selectPage(
-                                    desktopPageIndices[value],
+                              offset: desktop
+                                  ? Offset.zero
+                                  : const Offset(-1.16, 0),
+                              child: AnimatedOpacity(
+                                duration: navigationDuration,
+                                curve: OrexMotion.curve,
+                                opacity: desktop ? 1 : 0,
+                                child: GlassPanel(
+                                  key: const ValueKey(
+                                    'desktop-side-navigation-panel',
+                                  ),
+                                  borderRadius: 24,
+                                  child: _DesktopSideNavigation(
+                                    selectedIndex: desktopIndex,
+                                    destinations: desktopDestinations,
+                                    onSelected: (value) => _selectPage(
+                                      desktopPageIndices[value],
+                                    ),
                                   ),
                                 ),
                               ),
@@ -404,21 +435,19 @@ class _AppShellState extends State<AppShell> {
                           ),
                         ),
                       ),
-                    ),
                     Positioned(
                       left: 10,
                       right: 10,
                       bottom: 10,
-                      child: ExcludeSemantics(
+                      child: ExcludeFocus(
                         excluding: desktop,
                         child: IgnorePointer(
                           ignoring: desktop,
                           child: AnimatedSlide(
                             duration: navigationDuration,
                             curve: OrexMotion.curve,
-                            offset: desktop
-                                ? const Offset(0, 1.18)
-                                : Offset.zero,
+                            offset:
+                                desktop ? const Offset(0, 1.18) : Offset.zero,
                             child: AnimatedOpacity(
                               duration: navigationDuration,
                               curve: OrexMotion.curve,
@@ -444,7 +473,7 @@ class _AppShellState extends State<AppShell> {
                                         Icons.power_settings_new_rounded,
                                         color: OrexPalette.of(context).accent,
                                       ),
-                                      label: 'Главная',
+                                      label: 'Home'.tr,
                                     ),
                                     NavigationDestination(
                                       icon: Icon(Icons.storage_rounded),
@@ -452,7 +481,7 @@ class _AppShellState extends State<AppShell> {
                                         Icons.storage_rounded,
                                         color: OrexPalette.of(context).accent,
                                       ),
-                                      label: 'Профили',
+                                      label: 'Profiles'.tr,
                                     ),
                                     NavigationDestination(
                                       icon: Icon(Icons.route_rounded),
@@ -460,7 +489,7 @@ class _AppShellState extends State<AppShell> {
                                         Icons.route_rounded,
                                         color: OrexPalette.of(context).accent,
                                       ),
-                                      label: 'Подключение',
+                                      label: 'Connection'.tr,
                                     ),
                                     NavigationDestination(
                                       icon: Icon(Icons.more_horiz_rounded),
@@ -468,7 +497,7 @@ class _AppShellState extends State<AppShell> {
                                         Icons.more_horiz_rounded,
                                         color: OrexPalette.of(context).accent,
                                       ),
-                                      label: 'Ещё',
+                                      label: 'More'.tr,
                                     ),
                                   ],
                                 ),
@@ -480,6 +509,19 @@ class _AppShellState extends State<AppShell> {
                     ),
                   ],
                 ),
+              );
+              return CallbackShortcuts(
+                bindings: {
+                  if (defaultTargetPlatform == TargetPlatform.android)
+                    const SingleActivator(LogicalKeyboardKey.goBack): () {
+                      if (handlesBack) {
+                        unawaited(Navigator.of(context).maybePop());
+                      } else {
+                        unawaited(SystemNavigator.pop());
+                      }
+                    },
+                },
+                child: shell,
               );
             },
           ),

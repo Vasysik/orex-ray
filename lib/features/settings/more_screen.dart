@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../shared/theme/glass.dart';
 import '../../shared/theme/orex_palette.dart';
 import '../../shared/widgets/responsive_motion.dart';
+import '../../shared/l10n/orex_l10n.dart';
 
 class MoreScreen extends StatelessWidget {
   const MoreScreen({
@@ -38,12 +39,12 @@ class MoreScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Ещё', style: Theme.of(context).textTheme.headlineSmall),
+              Text('More'.tr, style: Theme.of(context).textTheme.headlineSmall),
               const SizedBox(height: 4),
               Text(
                 showApps
-                    ? 'Приложения, сеть, GeoData и поведение OrexRay'
-                    : 'Сеть, GeoData и поведение OrexRay',
+                    ? 'Apps, network, GeoData and OrexRay behavior'.tr
+                    : 'Network, GeoData and OrexRay behavior'.tr,
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
@@ -53,51 +54,51 @@ class MoreScreen extends StatelessWidget {
         if (showApps) ...[
           _MoreTile(
             icon: Icons.apps_rounded,
-            title: 'Приложения',
-            subtitle: 'Split tunneling и исключения Android',
+            title: 'Apps'.tr,
+            subtitle: 'Split tunneling and Android exclusions'.tr,
             onTap: onOpenApps,
           ),
           const SizedBox(height: 12),
         ],
         _MoreTile(
           icon: Icons.public_rounded,
-          title: 'Сеть',
-          subtitle: 'DNS, маршрутизация и логи',
+          title: 'Network'.tr,
+          subtitle: 'DNS, routing and logs'.tr,
           onTap: onOpenNetwork,
         ),
         const SizedBox(height: 12),
         _MoreTile(
           icon: Icons.travel_explore_rounded,
           title: 'GeoData',
-          subtitle: 'GeoIP, GeoSite и обновления',
+          subtitle: 'GeoIP, GeoSite and updates'.tr,
           onTap: onOpenGeoData,
         ),
         const SizedBox(height: 12),
         _MoreTile(
           icon: Icons.battery_saver_rounded,
-          title: 'Фоновая работа',
-          subtitle: 'Уведомление, скорость и энергопотребление',
+          title: 'Background operation'.tr,
+          subtitle: 'Notification, speed and power consumption'.tr,
           onTap: onOpenBackground,
         ),
         const SizedBox(height: 12),
         _MoreTile(
           icon: Icons.palette_outlined,
-          title: 'Интерфейс',
-          subtitle: 'Тема и фирменный стиль Orex',
+          title: 'Interface'.tr,
+          subtitle: 'Theme and Orex brand style'.tr,
           onTap: onOpenAppearance,
         ),
         const SizedBox(height: 12),
         _MoreTile(
           icon: Icons.monitor_heart_outlined,
-          title: 'Диагностика',
-          subtitle: 'Xray, watchdog, порты и безопасный отчёт',
+          title: 'Diagnostics'.tr,
+          subtitle: 'Xray, watchdog, ports and safe report'.tr,
           onTap: onOpenDiagnostics,
         ),
         const SizedBox(height: 12),
         _MoreTile(
           icon: Icons.info_outline_rounded,
-          title: 'О приложении',
-          subtitle: 'Версия, движок и диагностика',
+          title: 'About'.tr,
+          subtitle: 'Version, engine and diagnostics'.tr,
           onTap: onOpenAbout,
         ),
       ],

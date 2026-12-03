@@ -4,10 +4,12 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/profiles/xray_json_file.dart';
+import '../../shared/l10n/orex_l10n.dart';
 import '../../shared/theme/orex_builtin_presets.dart';
 import '../../shared/theme/orex_palette.dart';
 import '../../shared/theme/simple_theme_profile.dart';
 import '../../shared/theme/theme_controller.dart';
+import '../../shared/widgets/orex_dropdown.dart';
 import '../../shared/widgets/settings_section.dart';
 import '../../shared/widgets/squirrel_mascot.dart';
 import 'live_theme_editor_screen.dart';
@@ -34,7 +36,7 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
     } on Object catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Ошибка темы: $error')),
+          SnackBar(content: Text('Theme error: {}'.trf([error]))),
         );
       }
     } finally {
@@ -53,14 +55,17 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
 
   Future<void> _create() => _run(() async {
     final created = await theme.createTheme(
-      theme.selectedTheme == null ? 'Моя тема Orex' : '${theme.selectedTheme!.name} — копия',
+      theme.selectedTheme == null
+          ? 'My Orex theme'.tr
+          : '{} — copy'.trf([theme.selectedTheme!.name.tr]),
     );
     _openEditor(created);
   });
 
   Future<void> _duplicatePreset(OrexBuiltinPreset preset) => _run(() async {
     await theme.selectBuiltin(preset.id);
-    final entry = await theme.createTheme('${theme.selectedTheme!.name} — копия');
+    final entry =
+        await theme.createTheme('{} — copy'.trf([theme.selectedTheme!.name.tr]));
     _openEditor(entry);
   });
 
@@ -75,12 +80,12 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
     ]);
     if (file == null) return;
     if (await file.length() > ThemeController.maxThemeJsonBytes) {
-      throw const FormatException('Файл темы слишком большой');
+      throw FormatException('The theme file is too large'.tr);
     }
     final entry = await theme.importThemeJson(await file.readAsString());
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Импортирована тема «${entry.name}»')),
+        SnackBar(content: Text('Theme "{}" imported'.trf([entry.name]))),
       );
     }
   });
@@ -96,7 +101,7 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
     );
     if (mounted && saved) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Тема экспортирована вместе с маскотом')),
+        SnackBar(content: Text('Theme exported together with the mascot'.tr)),
       );
     }
   });
@@ -105,11 +110,14 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
-        title: const Text('Удалить тему?'),
-        content: Text('Тема «${entry.name}» будет удалена. Встроенные темы останутся.'),
+        title: Text('Delete theme?'.tr),
+        content: Text(
+          'Theme "{}" will be deleted. Built-in themes will remain.'.tr
+              .trf([entry.name]),
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Отмена')),
-          FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Удалить')),
+          TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text('Cancel'.tr)),
+          FilledButton(onPressed: () => Navigator.pop(dialog, true), child: Text('Delete'.tr)),
         ],
       ),
     );
@@ -183,36 +191,42 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
         selected: theme.selectedId == preset.storageId,
         leading: SizedBox.square(
           dimension: 48,
-          child: bytes == null
-              ? CircleAvatar(
-                  backgroundColor: accent.withValues(alpha: 0.17),
-                  child: Icon(Icons.public_rounded, color: accent),
-                )
-              : ClipRRect(
+          child: bytes != null
+              ? ClipRRect(
                   borderRadius: BorderRadius.circular(12),
                   child: Image.memory(bytes, fit: BoxFit.cover, cacheWidth: 128),
-                ),
+                )
+              : snapshot.hasData
+                  // A preset without its own mascot uses the default squirrel.
+                  ? const SquirrelMascot(size: 48, compact: true, forceDefault: true)
+                  : CircleAvatar(
+                      backgroundColor: accent.withValues(alpha: 0.17),
+                      child: Icon(Icons.public_rounded, color: accent),
+                    ),
         ),
-        title: Text(preview?.name ?? 'Загрузка темы…'),
+        // Built-in preset texts are app data, so they follow the app
+        // language; user-created themes keep whatever name they entered.
+        title: Text(preview == null ? 'Loading theme…'.tr : preview.name.tr),
         subtitle: Text(
-          preview?.description ??
-              (failed ? 'Не удалось прочитать JSON пресета' : 'Загрузка описания…'),
+          preview == null
+              ? (failed ? 'Failed to read the preset JSON'.tr : 'Loading description…'.tr)
+              : preview.description.tr,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
         ),
         onTap: _busy || failed ? null : () => _run(() => theme.selectBuiltin(preset.id)),
         trailing: PopupMenuButton<String>(
           enabled: !_busy && !failed,
-          tooltip: 'Действия с темой',
+          tooltip: 'Theme actions'.tr,
           onSelected: (action) {
             switch (action) {
               case 'copy': _duplicatePreset(preset);
               case 'export': _export(null, preset: preset.id);
             }
           },
-          itemBuilder: (_) => const [
-            PopupMenuItem(value: 'copy', child: Text('Создать редактируемую копию')),
-            PopupMenuItem(value: 'export', child: Text('Экспорт JSON + маскот')),
+          itemBuilder: (_) => [
+            PopupMenuItem(value: 'copy', child: Text('Create an editable copy'.tr)),
+            PopupMenuItem(value: 'export', child: Text('Export JSON + mascot'.tr)),
           ],
         ),
       );
@@ -228,9 +242,9 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
       key: ValueKey(_editing == null ? 'theme-list' : 'theme-editor-view'),
       padding: const EdgeInsets.all(20),
       children: [
-        const SettingsPageHeader(
-          title: 'Интерфейс',
-          subtitle: 'Темы, цвета, маскоты и стеклянные панели',
+        SettingsPageHeader(
+          title: 'Interface'.tr,
+          subtitle: 'Themes, colors, mascots and glass panels'.tr,
           icon: Icons.palette_outlined,
         ),
         const SizedBox(height: 22),
@@ -241,7 +255,7 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
               key: const ValueKey('theme-editor-back'),
               onPressed: _busy ? null : _closeEditor,
               icon: const Icon(Icons.arrow_back_rounded),
-              label: const Text('Назад к темам'),
+              label: Text('Back to themes'.tr),
             ),
           ),
           const SizedBox(height: 8),
@@ -252,43 +266,74 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
             onClose: _closeEditor,
           ),
         ] else ...[
-        SettingsSection(title: 'Стиль', children: [
+        SettingsSection(title: 'Style'.tr, children: [
+          AnimatedBuilder(
+            animation: OrexL10n.instance,
+            builder: (context, _) {
+              final languageNames = OrexL10n.languageNames;
+              return ListTile(
+                key: const ValueKey('appearance-language'),
+                leading: Icon(Icons.translate_rounded),
+                title: Text('Language'.tr),
+                subtitle: Text(
+                  'Applies to the whole app'.tr,
+                ),
+                trailing: OrexDropdown<String>(
+                  value: OrexL10n.instance.language,
+                  onChanged: (value) {
+                    if (value != null) OrexL10n.instance.setLanguage(value);
+                  },
+                  items: [
+                    for (final entry in languageNames.entries)
+                      DropdownMenuItem(
+                        value: entry.key,
+                        child: Text(entry.value),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
           SwitchListTile(
             key: const ValueKey('appearance-glass-toggle'),
             secondary: const Icon(Icons.blur_on_rounded),
-            title: const Text('Стеклянные панели'),
-            subtitle: const Text('Размытие и полупрозрачные поверхности'),
+            title: Text('Glass panels'.tr),
+            subtitle: Text('Blur and translucent surfaces'.tr),
             value: theme.glassEnabled,
             onChanged: theme.setGlassEnabled,
           ),
+          if (Platform.isAndroid || Platform.isWindows)
+            SwitchListTile(
+              key: const ValueKey('appearance-launcher-icon'),
+              secondary: const Icon(Icons.apps_rounded),
+              title: Text('Match home screen icon to theme'.tr),
+              subtitle: Text((Platform.isAndroid
+                      ? 'Updates when you leave the app'
+                      : 'Applies to OrexRay shortcuts')
+                  .tr),
+              value: theme.launcherIconFollowsTheme,
+              onChanged: theme.setLauncherIconFollowsTheme,
+            ),
         ]),
         const SizedBox(height: 16),
-        SettingsSection(title: 'Встроенные темы', children: [
-          ListTile(
-            key: const ValueKey('theme-default'),
-            selected: theme.selectedId == null,
-            leading: const SquirrelMascot(size: 48, compact: true, forceDefault: true),
-            title: const Text('Классический Orex'),
-            subtitle: const Text('Оригинальное оформление и белочка'),
-            onTap: _busy ? null : () => _run(() => theme.selectTheme(null)),
-          ),
-          for (final preset in OrexBuiltinPreset.values) ...[
-            const Divider(height: 1),
-            _presetTile(preset),
+        SettingsSection(title: 'Built-in themes'.tr, children: [
+          for (var i = 0; i < OrexBuiltinPreset.values.length; i++) ...[
+            if (i > 0) const Divider(height: 1),
+            _presetTile(OrexBuiltinPreset.values[i]),
           ],
         ]),
         const SizedBox(height: 16),
-        SettingsSection(title: 'Мои темы', children: [
+        SettingsSection(title: 'My themes'.tr, children: [
           for (final entry in theme.customThemes) ...[
             ListTile(
               key: ValueKey('theme-${entry.id}'),
               selected: theme.selectedId == entry.id,
               leading: _themeTileLeading(entry),
               title: Text(entry.name),
-              subtitle: const Text('Настраиваемые цвета, маскот и стекло'),
+              subtitle: Text('Customizable colors, mascot and glass'.tr),
               onTap: () => _run(() => theme.selectTheme(entry.id)),
               trailing: PopupMenuButton<String>(
-                tooltip: 'Действия с темой',
+                tooltip: 'Theme actions'.tr,
                 onSelected: (action) {
                   switch (action) {
                     case 'edit': _edit(entry);
@@ -296,10 +341,10 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
                     case 'delete': _remove(entry);
                   }
                 },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'edit', child: Text('Редактировать')),
-                  PopupMenuItem(value: 'export', child: Text('Экспорт JSON + маскот')),
-                  PopupMenuItem(value: 'delete', child: Text('Удалить тему')),
+                itemBuilder: (_) => [
+                  PopupMenuItem(value: 'edit', child: Text('Edit'.tr)),
+                  PopupMenuItem(value: 'export', child: Text('Export JSON + mascot'.tr)),
+                  PopupMenuItem(value: 'delete', child: Text('Delete theme'.tr)),
                 ],
               ),
             ),
@@ -308,15 +353,15 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
           ListTile(
             key: const ValueKey('theme-create'),
             leading: const Icon(Icons.add_circle_outline),
-            title: const Text('Создать собственную тему'),
-            subtitle: const Text('Копия текущего оформления'),
+            title: Text('Create your own theme'.tr),
+            subtitle: Text('A copy of the current design'.tr),
             enabled: !_busy, onTap: _create,
           ),
           ListTile(
             key: const ValueKey('theme-import'),
             leading: const Icon(Icons.file_open_outlined),
-            title: const Text('Импортировать JSON-тему'),
-            subtitle: const Text('Цвета, стекло и изображение маскота'),
+            title: Text('Import a JSON theme'.tr),
+            subtitle: Text('Colors, glass and mascot image'.tr),
             enabled: !_busy, onTap: _import,
           ),
         ]),

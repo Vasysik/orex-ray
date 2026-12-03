@@ -14,15 +14,18 @@ import '../../shared/widgets/responsive_motion.dart';
 import '../../shared/widgets/squirrel_mascot.dart';
 import '../../shared/widgets/status_pill.dart';
 import 'tunnel_controller.dart';
+import '../../shared/l10n/orex_l10n.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({
     super.key,
     required this.tunnel,
+    this.onOpenProfiles,
     this.active = true,
   });
 
   final TunnelController tunnel;
+  final VoidCallback? onOpenProfiles;
   final bool active;
 
   @override
@@ -60,6 +63,7 @@ class HomeScreen extends StatelessWidget {
                               child: _QuickInfo(
                                 tunnel: tunnel,
                                 snapshot: snapshot,
+                                onOpenProfiles: onOpenProfiles,
                                 stretchProxyCard: true,
                               ),
                             ),
@@ -82,7 +86,11 @@ class HomeScreen extends StatelessWidget {
                       const SizedBox(height: 12),
                       _MobileStatusCard(tunnel: tunnel, snapshot: snapshot),
                       const SizedBox(height: 16),
-                      _QuickInfo(tunnel: tunnel, snapshot: snapshot),
+                      _QuickInfo(
+                        tunnel: tunnel,
+                        snapshot: snapshot,
+                        onOpenProfiles: onOpenProfiles,
+                      ),
                     ],
                   );
 
@@ -147,7 +155,7 @@ class _Header extends StatelessWidget {
             children: [
               Text('OrexRay', style: Theme.of(context).textTheme.headlineSmall),
               Text(
-                'Xray-клиент с характером Orex',
+                'An Xray client with Orex character'.tr,
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
@@ -183,7 +191,7 @@ class _Header extends StatelessWidget {
           Theme.of(context).textTheme.headlineSmall,
         );
         final subtitleWidth = textWidth(
-          'Xray-клиент с характером Orex',
+          'An Xray client with Orex character'.tr,
           Theme.of(context).textTheme.bodySmall,
         );
         final brandTextWidth =
@@ -217,10 +225,10 @@ class _Header extends StatelessWidget {
         return AnimatedSize(
           duration: OrexMotion.duration(context, OrexMotion.compact),
           curve: OrexMotion.curve,
-          alignment: Alignment.centerLeft,
+          alignment: AlignmentDirectional.centerStart,
           child: OrexResponsiveReveal(
             layoutKey: fitsStatus ? 'header-status' : 'header-brand',
-            alignment: Alignment.centerLeft,
+            alignment: AlignmentDirectional.centerStart,
             child: content,
           ),
         );
@@ -263,6 +271,7 @@ class _ModeSelector extends StatelessWidget {
   Widget build(BuildContext context) {
     final modes = tunnel.supportedModes.toList(growable: false);
     if (modes.length < 2) return const SizedBox.shrink();
+    final description = tunnel.mode.description;
 
     return GlassPanel(
       staticBackdrop: Theme.of(context).platform == TargetPlatform.android,
@@ -280,12 +289,12 @@ class _ModeSelector extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Как направлять трафик',
+                    'How to route traffic'.tr,
                     style: Theme.of(context).textTheme.titleSmall,
                   ),
                 ),
                 if (!tunnel.canChangeMode)
-                  Text('Сначала отключитесь',
+                  Text('Disconnect first'.tr,
                       style: Theme.of(context).textTheme.bodySmall),
               ],
             ),
@@ -299,7 +308,9 @@ class _ModeSelector extends StatelessWidget {
                     value: mode,
                     icon: Icon(
                       _modeIcon(mode),
-                      color: tunnel.mode == mode ? OrexPalette.of(context).accent : null,
+                      color: tunnel.mode == mode
+                          ? OrexPalette.of(context).accent
+                          : null,
                       size: 20,
                     ),
                     label: Text(mode.shortTitle),
@@ -328,14 +339,16 @@ class _ModeSelector extends StatelessWidget {
                 }),
                 backgroundColor: WidgetStateProperty.resolveWith((states) {
                   if (states.contains(WidgetState.selected)) {
-                    return OrexPalette.of(context).accent.withValues(alpha: 0.24);
+                    return OrexPalette.of(context)
+                        .accent
+                        .withValues(alpha: 0.24);
                   }
                   return Theme.of(context)
                       .colorScheme
                       .surface
                       .withValues(alpha: 0.28);
                 }),
-                side: const WidgetStatePropertyAll(
+                side: WidgetStatePropertyAll(
                   BorderSide(color: Colors.transparent),
                 ),
               ),
@@ -349,8 +362,16 @@ class _ModeSelector extends StatelessWidget {
           const SizedBox(height: 9),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6),
-            child: Text(tunnel.mode.description,
-                style: Theme.of(context).textTheme.bodySmall),
+            child: Tooltip(
+              message: description,
+              excludeFromSemantics: true,
+              child: Text(
+                description,
+                style: Theme.of(context).textTheme.bodySmall,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           ),
         ],
       ),
@@ -382,13 +403,13 @@ class _ConnectionHero extends StatelessWidget {
     final routeFailed = ConnectionVisualStatus.isRouteFailed(pingStatus);
     final fallbackMessage = snapshot.message ??
         (hasProfile
-            ? 'Готовы подключить ${profile.name}'
-            : 'Сначала добавьте профиль');
+            ? 'Ready to connect {}'.trf([profile.name])
+            : 'Add a profile first'.tr);
     final secondaryText = !showStatusText && active
         ? routeFailed
-            ? 'Ошибка соединения'
+            ? 'Connection error'.tr
             : pingStatus != PingStatus.success
-                ? 'Проверяем маршрут…'
+                ? 'Checking the route…'.tr
                 : fallbackMessage
         : fallbackMessage;
 
@@ -405,10 +426,10 @@ class _ConnectionHero extends StatelessWidget {
           if (showStatusText) ...[
             Text(
               routeFailed
-                  ? 'Ошибка соединения'
+                  ? 'Connection error'.tr
                   : snapshot.status == TunnelStatus.connected &&
                           pingStatus != PingStatus.success
-                      ? 'Проверяем маршрут…'
+                      ? 'Checking the route…'.tr
                       : _statusTitle(snapshot.status),
               style: Theme.of(context).textTheme.titleLarge,
             ),
@@ -432,7 +453,7 @@ class _ConnectionHero extends StatelessWidget {
                 ? _formatDuration(snapshot.stats.duration)
                 : hasProfile
                     ? profile.endpoint
-                    : 'Белочка пока без маршрута',
+                    : 'The squirrel has no route yet'.tr,
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.titleMedium,
           ),
@@ -478,14 +499,14 @@ class _ConnectButton extends StatelessWidget {
       button: true,
       enabled: canTap,
       label: connecting
-          ? 'Отменить подключение OrexRay'
+          ? 'Cancel OrexRay connection'.tr
           : active
               ? routeFailed
-                  ? 'Отключить OrexRay, маршрут не отвечает'
-                  : 'Отключить OrexRay'
+                  ? 'Disconnect OrexRay, route is unresponsive'.tr
+                  : 'Disconnect OrexRay'.tr
               : disconnecting
-                  ? 'OrexRay отключается'
-                  : 'Подключить OrexRay',
+                  ? 'OrexRay is disconnecting'.tr
+                  : 'Connect OrexRay'.tr,
       child: MouseRegion(
         cursor: canTap ? SystemMouseCursors.click : SystemMouseCursors.basic,
         child: GestureDetector(
@@ -595,7 +616,7 @@ class _MobileStatusCard extends StatelessWidget {
               Expanded(
                 child: _CompactMetric(
                   icon: Icons.south_rounded,
-                  label: 'Скачивание',
+                  label: 'Download'.tr,
                   value: _speed(snapshot.stats.downloadBytesPerSecond),
                 ),
               ),
@@ -603,7 +624,7 @@ class _MobileStatusCard extends StatelessWidget {
               Expanded(
                 child: _CompactMetric(
                   icon: Icons.north_rounded,
-                  label: 'Отдача',
+                  label: 'Upload'.tr,
                   value: _speed(snapshot.stats.uploadBytesPerSecond),
                 ),
               ),
@@ -611,7 +632,7 @@ class _MobileStatusCard extends StatelessWidget {
               Expanded(
                 child: _CompactMetric(
                   icon: Icons.network_ping_rounded,
-                  label: 'Пинг',
+                  label: 'Ping'.tr,
                   value: pingLabel,
                   busy: tunnel.refreshingLatency,
                   onTap: snapshot.profile == null
@@ -654,14 +675,14 @@ class _MobileTrafficRow extends StatelessWidget {
       return painter.width;
     }
 
-    final labelWidth = 24 + 10 + measure('Трафик', labelStyle);
+    final labelWidth = 24 + 10 + measure('Traffic'.tr, labelStyle);
     final valueWidth = measure(value, valueStyle);
     final label = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Icon(Icons.data_usage_rounded, color: OrexPalette.of(context).accent),
         const SizedBox(width: 10),
-        Text('Трафик', style: labelStyle),
+        Text('Traffic'.tr, style: labelStyle),
       ],
     );
 
@@ -681,7 +702,10 @@ class _MobileTrafficRow extends StatelessWidget {
               ? Stack(
                   alignment: Alignment.center,
                   children: [
-                    Align(alignment: Alignment.centerLeft, child: label),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: label,
+                    ),
                     Text(
                       value,
                       maxLines: 1,
@@ -769,11 +793,13 @@ class _QuickInfo extends StatelessWidget {
   const _QuickInfo({
     required this.tunnel,
     required this.snapshot,
+    required this.onOpenProfiles,
     this.stretchProxyCard = false,
   });
 
   final TunnelController tunnel;
   final TunnelSnapshot snapshot;
+  final VoidCallback? onOpenProfiles;
   final bool stretchProxyCard;
 
   @override
@@ -790,7 +816,7 @@ class _QuickInfo extends StatelessWidget {
           isolateContentRepaints: !stretchProxyCard,
           padding: const EdgeInsets.all(20),
           child: profile == null
-              ? const _NoProfileCard()
+              ? _NoProfileCard(onOpenProfiles: onOpenProfiles)
               : Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -860,12 +886,12 @@ class _QuickInfo extends StatelessWidget {
                   const SizedBox(height: 18),
                   const Divider(height: 1),
                   const SizedBox(height: 18),
-                  _InfoRow(label: 'Протокол', value: profile.protocol),
+                  _InfoRow(label: 'Protocol'.tr, value: profile.protocol),
                   const SizedBox(height: 12),
-                  _InfoRow(label: 'Транспорт', value: profile.transportLabel),
+                  _InfoRow(label: 'Transport'.tr, value: profile.transportLabel),
                   const SizedBox(height: 12),
                   _InfoRow(
-                    label: 'Задержка',
+                    label: 'Latency'.tr,
                     value: pingLabel,
                   ),
                 ],
@@ -919,7 +945,7 @@ class _QuickInfo extends StatelessWidget {
       groups.add(
         _QuickTargetGroup(
           key: 'balancers',
-          title: 'Балансировщики',
+          title: 'Balancers'.tr,
           icon: Icons.hub_rounded,
           targets: balancers,
         ),
@@ -957,7 +983,7 @@ class _QuickInfo extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(8, 6, 8, 2),
                       child: Text(
-                        'Быстрая смена профиля',
+                        'Quick profile switch'.tr,
                         style: Theme.of(sheetContext)
                             .textTheme
                             .titleMedium
@@ -979,7 +1005,7 @@ class _QuickInfo extends StatelessWidget {
                         Padding(
                           padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
                           child: Text(
-                            'Текущая группа: ${selectedGroup.title}',
+                            'Current group: {}'.trf([selectedGroup.title]),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: Theme.of(sheetContext).textTheme.bodySmall,
@@ -996,7 +1022,12 @@ class _QuickInfo extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          subtitle: Text('${group.targets.length} серверов'),
+                          subtitle: Text(
+                            OrexL10n.instance.plural(
+                              group.targets.length,
+                              'server',
+                            ),
+                          ),
                           trailing: Icon(
                             expanded.contains(group.key)
                                 ? Icons.expand_less_rounded
@@ -1077,7 +1108,7 @@ class _QuickTargetTile extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
       ),
       subtitle: Text(
-        '${target.endpoint} · ${latencyMs == null ? '- мс' : '$latencyMs мс'}',
+        '${target.endpoint} · ${latencyMs == null ? '- ms'.tr : '{} ms'.trf([latencyMs])}',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
@@ -1091,7 +1122,9 @@ class _QuickTargetTile extends StatelessWidget {
 }
 
 class _NoProfileCard extends StatelessWidget {
-  const _NoProfileCard();
+  const _NoProfileCard({required this.onOpenProfiles});
+
+  final VoidCallback? onOpenProfiles;
 
   @override
   Widget build(BuildContext context) {
@@ -1099,14 +1132,22 @@ class _NoProfileCard extends StatelessWidget {
       children: [
         const SquirrelMascot(size: 70, compact: true),
         const SizedBox(height: 14),
-        Text('Нет активного профиля',
+        Text('No active profile'.tr,
             style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 5),
         Text(
-          'Откройте вкладку «Профили» и импортируйте или создайте профиль',
+          'Open the "Profiles" tab and import or create a profile'.tr,
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.bodySmall,
         ),
+        if (onOpenProfiles != null) ...[
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: onOpenProfiles,
+            icon: const Icon(Icons.add_rounded),
+            label: Text('Add profile'.tr),
+          ),
+        ],
       ],
     );
   }
@@ -1130,7 +1171,7 @@ class _TrafficCard extends StatelessWidget {
           Expanded(
             child: _Metric(
               icon: Icons.south_rounded,
-              label: 'Скачивание',
+              label: 'Download'.tr,
               value: _speed(snapshot.stats.downloadBytesPerSecond),
             ),
           ),
@@ -1138,7 +1179,7 @@ class _TrafficCard extends StatelessWidget {
           Expanded(
             child: _Metric(
               icon: Icons.north_rounded,
-              label: 'Отдача',
+              label: 'Upload'.tr,
               value: _speed(snapshot.stats.uploadBytesPerSecond),
             ),
           ),
@@ -1146,7 +1187,7 @@ class _TrafficCard extends StatelessWidget {
           Expanded(
             child: _Metric(
               icon: Icons.data_usage_rounded,
-              label: 'Трафик',
+              label: 'Traffic'.tr,
               value: '${_bytes(snapshot.stats.downloadBytes)} ↓ · '
                   '${_bytes(snapshot.stats.uploadBytes)} ↑',
             ),
@@ -1155,7 +1196,7 @@ class _TrafficCard extends StatelessWidget {
           Expanded(
             child: _Metric(
               icon: Icons.network_ping_rounded,
-              label: 'Пинг',
+              label: 'Ping'.tr,
               value: pingLabel,
               busy: tunnel.refreshingLatency,
               onTap: snapshot.profile == null
@@ -1231,10 +1272,10 @@ class _ProxyDetails extends StatelessWidget {
   Widget build(BuildContext context) {
     final available = tunnel.localProxyExpectedAvailable;
     final status = available
-        ? 'Доступен'
+        ? 'Available'.tr
         : tunnel.localProxyDisabledInVpn
-            ? 'Отключён в TUN'
-            : 'Неактивен';
+            ? 'Disabled in TUN'.tr
+            : 'Inactive'.tr;
     final textTheme = Theme.of(context).textTheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1252,7 +1293,7 @@ class _ProxyDetails extends StatelessWidget {
                 spacing: 8,
                 runSpacing: 6,
                 children: [
-                  Text('Локальный прокси', style: textTheme.titleSmall),
+                  Text('Local proxy'.tr, style: textTheme.titleSmall),
                   Text(
                     status,
                     style: textTheme.bodySmall?.copyWith(
@@ -1296,9 +1337,9 @@ class _ProxyDetails extends StatelessWidget {
           spacing: 8,
           runSpacing: 6,
           children: [
-            Text('Доступ из локальной сети:', style: textTheme.bodySmall),
+            Text('LAN access:'.tr, style: textTheme.bodySmall),
             Text(
-              tunnel.proxyAllowsLan ? 'Разрешён' : 'Запрещён',
+              tunnel.proxyAllowsLan ? 'Allowed'.tr : 'Forbidden'.tr,
               style: textTheme.bodySmall?.copyWith(
                 fontWeight: FontWeight.w700,
               ),
@@ -1337,7 +1378,7 @@ class _ProxyAddressChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final address = '$uriScheme://127.0.0.1:$port';
     return Tooltip(
-      message: 'Копировать $address',
+      message: 'Copy {}'.trf([address]),
       child: Material(
         color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.22),
         borderRadius: BorderRadius.circular(10),
@@ -1405,15 +1446,15 @@ String _pingLabel(TunnelController tunnel, TunnelTarget? target) {
   final status = tunnel.effectivePingStatusFor(target);
   if (status != PingStatus.success) return '—';
   final ping = tunnel.effectiveLatencyFor(target);
-  return ping == null ? '—' : '$ping мс';
+  return ping == null ? '—' : '{} ms'.trf([ping]);
 }
 
 String _statusTitle(TunnelStatus status) => switch (status) {
-      TunnelStatus.disconnected => 'Не подключено',
-      TunnelStatus.connecting => 'Подключаем…',
-      TunnelStatus.connected => 'OrexRay работает',
-      TunnelStatus.disconnecting => 'Отключаем…',
-      TunnelStatus.error => 'Ошибка подключения',
+      TunnelStatus.disconnected => 'Not connected'.tr,
+      TunnelStatus.connecting => 'Connecting…'.tr,
+      TunnelStatus.connected => 'OrexRay is running'.tr,
+      TunnelStatus.disconnecting => 'Disconnecting…'.tr,
+      TunnelStatus.error => 'Connection error'.tr,
     };
 
 String _formatDuration(Duration value) {
@@ -1423,15 +1464,17 @@ String _formatDuration(Duration value) {
   return '$hours:$minutes:$seconds';
 }
 
-String _speed(int value) => '${_bytes(value)}/с';
+String _speed(int value) => '${_bytes(value)}${'/s'.tr}';
 
 String _bytes(int value) {
-  if (value < 1024) return '$value Б';
-  if (value < 1024 * 1024) return '${(value / 1024).toStringAsFixed(1)} КБ';
-  if (value < 1024 * 1024 * 1024) {
-    return '${(value / (1024 * 1024)).toStringAsFixed(1)} МБ';
+  if (value < 1024) return '$value ${'B'.tr}';
+  if (value < 1024 * 1024) {
+    return '${(value / 1024).toStringAsFixed(1)} ${'KB'.tr}';
   }
-  return '${(value / (1024 * 1024 * 1024)).toStringAsFixed(2)} ГБ';
+  if (value < 1024 * 1024 * 1024) {
+    return '${(value / (1024 * 1024)).toStringAsFixed(1)} ${'MB'.tr}';
+  }
+  return '${(value / (1024 * 1024 * 1024)).toStringAsFixed(2)} ${'GB'.tr}';
 }
 
 IconData _modeIcon(ConnectionMode mode) => switch (mode) {

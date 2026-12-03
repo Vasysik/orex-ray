@@ -8,6 +8,7 @@ import '../../core/settings/connection_settings_controller.dart';
 import '../../core/tunnel/tunnel_engine.dart';
 import '../../core/tunnel/tunnel_models.dart';
 import '../../core/xray/xray_config_builder.dart';
+import '../../shared/l10n/orex_l10n.dart';
 
 class AndroidXrayEngine
     implements
@@ -48,6 +49,8 @@ class AndroidXrayEngine
   TunnelTarget? _activeTarget;
   ConnectionMode _activeMode = ConnectionMode.vpnTun;
   bool _statsUiActive = true;
+  int _operationId = 0;
+  bool _preparingStart = false;
   TunnelSnapshot _current = const TunnelSnapshot(
     status: TunnelStatus.disconnected,
     stats: TrafficStats(),
@@ -76,10 +79,12 @@ class AndroidXrayEngine
     await waitForInitialState();
     if (_current.isBusy || _current.isConnected) return;
     if (!supportedModes.contains(mode)) {
-      _emitError('Этот режим не поддерживается на Android.', mode: mode);
+      _emitError('This mode is not supported on Android.'.tr, mode: mode);
       return;
     }
 
+    final operationId = ++_operationId;
+    _preparingStart = true;
     _activeTarget = target;
     _activeMode = mode;
     _emit(
@@ -89,13 +94,14 @@ class AndroidXrayEngine
         profile: target,
         stats: const TrafficStats(),
         message: mode == ConnectionMode.vpnTun
-            ? 'Готовим Android VPN…'
-            : 'Запускаем локальный прокси…',
+            ? 'Preparing Android VPN…'.tr
+            : 'Starting the local proxy…'.tr,
       ),
     );
     // Let Flutter present the connecting frame before synchronous config
     // generation. This matters most during in-app profile reconnects.
     await Future<void>.delayed(Duration.zero);
+    if (operationId != _operationId) return;
 
     try {
       final config = mode == ConnectionMode.vpnTun
@@ -130,6 +136,7 @@ class AndroidXrayEngine
               balancerProbeUrl: _settings.latencyProbeUrl,
               enableInboundStats: false,
             );
+      _preparingStart = false;
       await _channel.invokeMethod<void>('start', <String, Object?>{
         'config': config,
         'mode': mode.storageValue,
@@ -172,8 +179,12 @@ class AndroidXrayEngine
         'appPackages': _appRouting.selectedPackages.toList(growable: false),
       });
     } on PlatformException catch (error) {
+      if (operationId != _operationId) return;
+      _preparingStart = false;
       _emitError(error.message ?? error.code, mode: mode);
     } catch (error) {
+      if (operationId != _operationId) return;
+      _preparingStart = false;
       _emitError(error.toString(), mode: mode);
     }
   }
@@ -298,15 +309,27 @@ class AndroidXrayEngine
 
   @override
   Future<void> stop() async {
+    if (_preparingStart) {
+      ++_operationId;
+      _preparingStart = false;
+      _activeTarget = null;
+      _emit(TunnelSnapshot(
+        status: TunnelStatus.disconnected,
+        mode: _activeMode,
+        stats: const TrafficStats(),
+      ));
+      return;
+    }
     if (_current.status == TunnelStatus.disconnected ||
         _current.status == TunnelStatus.disconnecting) {
       return;
     }
 
+    final operationId = ++_operationId;
     _emit(
       _current.copyWith(
         status: TunnelStatus.disconnecting,
-        message: 'Останавливаем OrexRay…',
+        message: 'Stopping OrexRay…'.tr,
         clearError: true,
       ),
     );
@@ -314,8 +337,10 @@ class AndroidXrayEngine
     try {
       await _channel.invokeMethod<void>('stop');
     } on PlatformException catch (error) {
+      if (operationId != _operationId) return;
       _emitError(error.message ?? error.code, mode: _current.mode);
     } catch (error) {
+      if (operationId != _operationId) return;
       _emitError(error.toString(), mode: _current.mode);
     }
   }
@@ -336,7 +361,6 @@ class AndroidXrayEngine
   }
 
   void _applyEvent(Map<String, dynamic> event) {
-    final wasConnected = _current.isConnected;
     final status = switch (event['status']) {
       'connecting' => TunnelStatus.connecting,
       'connected' => TunnelStatus.connected,
@@ -344,7 +368,15 @@ class AndroidXrayEngine
       'error' => TunnelStatus.error,
       _ => TunnelStatus.disconnected,
     };
+    // The service may still publish startup or statistics events while its
+    // stop command waits on the worker. Keep the stop pending until it ends.
+    if (_current.status == TunnelStatus.disconnecting &&
+        (status == TunnelStatus.connecting ||
+            status == TunnelStatus.connected)) {
+      return;
+    }
 
+    final wasConnected = _current.isConnected;
     final mode = ConnectionMode.fromStorageValue(event['mode'] as String?) ??
         _activeMode;
     _activeMode = mode;
@@ -389,7 +421,7 @@ class AndroidXrayEngine
         effectivePingStatus: effectivePingStatus,
         activeBalancerMemberId:
             (event['activeBalancerMemberId'] as String?)?.trim(),
-        message: event['message'] as String?,
+        message: (event['message'] as String?)?.tr,
         errorMessage: event['errorMessage'] as String?,
       ),
     );
@@ -420,6 +452,7 @@ class AndroidXrayEngine
 
   @override
   Future<void> dispose() async {
+    ++_operationId;
     await _eventSubscription.cancel();
     await _snapshots.close();
   }

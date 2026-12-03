@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'orex_notice.dart';
+import '../../shared/l10n/orex_l10n.dart';
 
 /// Common clipboard and interface-selection policy for proxy links.
 ///
@@ -21,7 +22,7 @@ class OrexProxyCopy {
     await Clipboard.setData(ClipboardData(text: address));
     if (!context.mounted) return;
     if (Scaffold.maybeOf(context) != null) {
-      OrexNotice.copied(context, '$protocol: адрес скопирован');
+      OrexNotice.copied(context, '{}: address copied'.trf([protocol]));
     }
   }
 
@@ -75,22 +76,22 @@ class OrexProxyCopy {
       items: [
         PopupMenuItem(
           value: localhost,
-          child: const ListTile(
+          child: ListTile(
             dense: true,
             contentPadding: EdgeInsets.zero,
             leading: Icon(Icons.computer_rounded),
-            title: Text('127.0.0.1 · это устройство'),
+            title: Text('127.0.0.1 · this device'.tr),
           ),
         ),
         if (!allowLan)
-          const PopupMenuItem<String>(
+          PopupMenuItem<String>(
             enabled: false,
-            child: Text('Доступ из локальной сети запрещён'),
+            child: Text('LAN access is forbidden'.tr),
           )
         else if (networkAddresses.isEmpty)
-          const PopupMenuItem<String>(
+          PopupMenuItem<String>(
             enabled: false,
-            child: Text('IPv4-адрес локальной сети не найден'),
+            child: Text('No LAN IPv4 address found'.tr),
           )
         else
           for (final item in networkAddresses)

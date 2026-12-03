@@ -1,0 +1,21 @@
+{
+  "cabbage": {
+    "revision": "d666bfb95803ffa1f76b1e9bff96d50271b7a08990f59a5bd72fcce18175b532",
+    "mascotHash": "69f44f35d34a1cd29f440a8d2c18337ba7b2f81e3062490ab1524cad72ea8765"
+  },
+  "classic": {
+    "revision": "11eadd0fbeb98af88d6b2f14bccedf75ed8f806e1f34c3990de30350128556da"
+  },
+  "hacker": {
+    "revision": "3a9493c98dcdcfda5675fa560be57b34f47ad3d405aa80dfe02b9635f675674e",
+    "mascotHash": "277ab94172514bf4d225291a23f407b736c36eaccdf25dc4ee481d95b1c6bf33"
+  },
+  "hardcore": {
+    "revision": "227d27301b0243a16dfd1e737b57f1a10912b498b99625eb5a943d42f851ff69",
+    "mascotHash": "ed842343b59e098eeb5c5b594af77318eaf9e6524bf86e14c813bf4395027390"
+  },
+  "noir": {
+    "revision": "9468eae780b7c6594473b94ad09d482ec6039511180acae247ffbe1b54f6cd73",
+    "mascotHash": "9d22bcde9491a8bd98444090dd93885370530dbbd594a79ed501f607a8b84f06"
+  }
+}

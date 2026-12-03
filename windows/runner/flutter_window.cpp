@@ -7,11 +7,13 @@
 
 #include <shellapi.h>
 #include <shlobj.h>
+#include <wrl/client.h>
 
 #include <algorithm>
 #include <cstdint>
 #include <chrono>
 #include <cstring>
+#include <filesystem>
 #include <limits>
 #include <mutex>
 #include <thread>
@@ -39,12 +41,58 @@ constexpr UINT_PTR kInitialForegroundTimerId = 7705;
 constexpr UINT kExitFallbackTimeoutMs = 15000;
 constexpr UINT kUpdateExitFallbackTimeoutMs = 4000;
 constexpr UINT kInitialForegroundHoldMs = 350;
+#ifdef OREXRAY_DEBUG_RUNNER
+constexpr wchar_t kWindowPlacementRegistryPath[] = L"Software\\OrexRay Dev";
+#else
 constexpr wchar_t kWindowPlacementRegistryPath[] = L"Software\\OrexRay";
+#endif
 constexpr wchar_t kWindowPlacementRegistryValue[] = L"WindowPlacementV1";
 constexpr DWORD kWindowPlacementVersion = 1;
 constexpr LONG kMinimumWindowWidthDip = 480;
 constexpr LONG kMinimumWindowHeightDip = 360;
 constexpr LONG kMaximumStoredWindowDimension = 100000;
+constexpr int kMaxThemeIconSize = 64;
+
+HICON CreateThemeWindowIcon(const std::vector<std::uint8_t>& rgba, int width,
+                            int height) {
+  const int size = std::min(width, height);
+  BITMAPINFO info{};
+  info.bmiHeader.biSize = sizeof(info.bmiHeader);
+  info.bmiHeader.biWidth = size;
+  info.bmiHeader.biHeight = -size;
+  info.bmiHeader.biPlanes = 1;
+  info.bmiHeader.biBitCount = 32;
+  void* pixels = nullptr;
+  HBITMAP bitmap = CreateDIBSection(nullptr, &info, DIB_RGB_COLORS, &pixels,
+                                    nullptr, 0);
+  if (bitmap == nullptr) return nullptr;
+  const int left = (width - size) / 2;
+  const int top = (height - size) / 2;
+  auto* bgra = static_cast<std::uint8_t*>(pixels);
+  for (int y = 0; y < size; ++y) {
+    for (int x = 0; x < size; ++x) {
+      const auto* source = &rgba[4 * ((y + top) * width + x + left)];
+      auto* target = &bgra[4 * (y * size + x)];
+      target[0] = source[2];
+      target[1] = source[1];
+      target[2] = source[0];
+      target[3] = source[3];
+    }
+  }
+  const std::vector<std::uint8_t> mask_bits(((size + 15) / 16) * 2 * size, 0);
+  HBITMAP mask = CreateBitmap(size, size, 1, 1, mask_bits.data());
+  HICON icon = nullptr;
+  if (mask != nullptr) {
+    ICONINFO icon_info{};
+    icon_info.fIcon = TRUE;
+    icon_info.hbmMask = mask;
+    icon_info.hbmColor = bitmap;
+    icon = CreateIconIndirect(&icon_info);
+    DeleteObject(mask);
+  }
+  DeleteObject(bitmap);
+  return icon;
+}
 
 struct StoredWindowPlacement {
   DWORD version;
@@ -205,7 +253,11 @@ std::wstring ModulePath() {
 
 constexpr wchar_t kStartupRegistryPath[] =
     L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+#ifdef OREXRAY_DEBUG_RUNNER
+constexpr wchar_t kStartupValueName[] = L"OrexRay Dev";
+#else
 constexpr wchar_t kStartupValueName[] = L"OrexRay";
+#endif
 
 bool SetStartupEnabled(bool enabled) {
   HKEY key = nullptr;
@@ -626,6 +678,97 @@ std::wstring KnownFolderPath(REFKNOWNFOLDERID folder_id) {
   return path;
 }
 
+Microsoft::WRL::ComPtr<IShellLinkW> LoadOrexRayShortcut(
+    const std::filesystem::path& path, const std::wstring& executable) {
+  Microsoft::WRL::ComPtr<IShellLinkW> link;
+  Microsoft::WRL::ComPtr<IPersistFile> file;
+  if (FAILED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER,
+                              IID_PPV_ARGS(link.GetAddressOf()))) ||
+      FAILED(link.As(&file)) || FAILED(file->Load(path.c_str(), STGM_READ))) {
+    return {};
+  }
+  std::wstring target(32768, L'\0');
+  if (FAILED(link->GetPath(target.data(), static_cast<int>(target.size()),
+                           nullptr, 0)) ||
+      _wcsicmp(target.c_str(), executable.c_str()) != 0) {
+    return {};
+  }
+  return link;
+}
+
+bool SaveShortcutIcon(IShellLinkW* link, const std::filesystem::path& path,
+                      const std::wstring& icon,
+                      LONG change_event = SHCNE_UPDATEITEM) {
+  wchar_t previous_icon[MAX_PATH] = {};
+  int previous_index = 0;
+  if (change_event == SHCNE_UPDATEITEM &&
+      link->GetIconLocation(previous_icon, MAX_PATH, &previous_index) == S_OK &&
+      previous_index == 0 && _wcsicmp(previous_icon, icon.c_str()) == 0) {
+    return false;
+  }
+  Microsoft::WRL::ComPtr<IPersistFile> file;
+  if (FAILED(link->SetIconLocation(icon.c_str(), 0)) ||
+      FAILED(link->QueryInterface(IID_PPV_ARGS(file.GetAddressOf()))) ||
+      FAILED(file->Save(path.c_str(), TRUE))) {
+    return false;
+  }
+  // Start delivering the change now instead of waiting for the shell's batch.
+  SHChangeNotify(change_event, SHCNF_PATHW | SHCNF_FLUSHNOWAIT,
+                 path.c_str(), nullptr);
+  return true;
+}
+
+void UpdateOrexRayShortcuts(const std::wstring& themed_icon) {
+  const std::wstring executable = ModulePath();
+  if (executable.empty()) return;
+  const std::wstring& icon = themed_icon.empty() ? executable : themed_icon;
+  const auto update = [&](const std::filesystem::path& path) {
+    if (auto link = LoadOrexRayShortcut(path, executable)) {
+      return SaveShortcutIcon(link.Get(), path, icon);
+    }
+    return false;
+  };
+  // Publish taskbar changes before touching other shortcuts. Explorer can
+  // consume the folder notification even if it is caching the pinned item.
+  const auto pinned = KnownFolderPath(FOLDERID_UserPinned);
+  if (!pinned.empty()) {
+    const auto taskbar = std::filesystem::path(pinned) / L"TaskBar";
+    std::error_code error;
+    std::filesystem::directory_iterator entries(taskbar, error);
+    const std::filesystem::directory_iterator end;
+    bool changed = false;
+    for (; !error && entries != end; entries.increment(error)) {
+      if (_wcsicmp(entries->path().extension().c_str(), L".lnk") == 0 &&
+          update(entries->path())) {
+        changed = true;
+      }
+    }
+    if (changed) {
+      SHChangeNotify(SHCNE_UPDATEDIR, SHCNF_PATHW | SHCNF_FLUSHNOWAIT,
+                     taskbar.c_str(), nullptr);
+    }
+  }
+  const auto desktop = KnownFolderPath(FOLDERID_Desktop);
+  if (!desktop.empty()) update(std::filesystem::path(desktop) / L"OrexRay.lnk");
+
+  const auto programs = KnownFolderPath(FOLDERID_Programs);
+  const auto common_programs = KnownFolderPath(FOLDERID_CommonPrograms);
+  const auto relative_start = std::filesystem::path(L"OrexRay") / L"OrexRay.lnk";
+  if (!programs.empty()) update(std::filesystem::path(programs) / relative_start);
+  if (!common_programs.empty() && !programs.empty() && !themed_icon.empty()) {
+    const auto shared_path = std::filesystem::path(common_programs) / relative_start;
+    if (auto link = LoadOrexRayShortcut(shared_path, executable)) {
+      // The shared Start shortcut belongs to all users. Theme a personal copy.
+      const auto user_path = std::filesystem::path(programs) / relative_start;
+      std::error_code error;
+      if (!std::filesystem::exists(user_path, error) && !error) {
+        std::filesystem::create_directories(user_path.parent_path(), error);
+        if (!error) SaveShortcutIcon(link.Get(), user_path, icon, SHCNE_CREATE);
+      }
+    }
+  }
+}
+
 bool IsPathInsideDirectory(const std::wstring& path,
                            const std::wstring& directory) {
   if (path.empty() || directory.empty()) return false;
@@ -816,6 +959,55 @@ bool FlutterWindow::OnCreate() {
           return;
         }
 
+        if (call.method_name() == "setShortcutIcon") {
+          const auto* path = call.arguments() == nullptr
+                                 ? nullptr
+                                 : std::get_if<std::string>(call.arguments());
+          if (path == nullptr && call.arguments() != nullptr &&
+              !call.arguments()->IsNull()) {
+            result->Error("invalid_arguments", "Expected an icon path or null");
+            return;
+          }
+          UpdateOrexRayShortcuts(path == nullptr ? L"" : Utf8ToWide(*path));
+          result->Success();
+          return;
+        }
+
+        if (call.method_name() == "setWindowIcon") {
+          if (call.arguments() == nullptr || call.arguments()->IsNull()) {
+            SetWindowIcon(nullptr);
+            result->Success();
+            return;
+          }
+          const auto* arguments = AsMap(call.arguments());
+          if (arguments == nullptr) {
+            result->Error("invalid_arguments", "Expected window icon data");
+            return;
+          }
+          const auto width = ReadIntArgument(*arguments, "width").value_or(0);
+          const auto height = ReadIntArgument(*arguments, "height").value_or(0);
+          const auto entry = arguments->find(flutter::EncodableValue("rgba"));
+          const auto* rgba = entry == arguments->end()
+                                 ? nullptr
+                                 : std::get_if<std::vector<std::uint8_t>>(&entry->second);
+          if (width <= 0 || width > kMaxThemeIconSize || height <= 0 ||
+              height > kMaxThemeIconSize || rgba == nullptr ||
+              rgba->size() != static_cast<std::size_t>(width * height * 4)) {
+            result->Error("invalid_arguments", "Invalid window icon data");
+            return;
+          }
+          HICON icon = CreateThemeWindowIcon(*rgba, static_cast<int>(width),
+                                              static_cast<int>(height));
+          if (icon == nullptr) {
+            SetWindowIcon(nullptr);
+            result->Error("icon_creation_failed", "Could not create window icon");
+            return;
+          }
+          SetWindowIcon(icon);
+          result->Success();
+          return;
+        }
+
         if (call.method_name() == "updateTray") {
           const auto* arguments = AsMap(call.arguments());
           if (arguments == nullptr) {
@@ -989,6 +1181,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  SetWindowIcon(nullptr);
   SaveWindowPlacement();
   KillTimer(GetHandle(), kExitFallbackTimerId);
   KillTimer(GetHandle(), kInitialForegroundTimerId);
@@ -1001,6 +1194,15 @@ void FlutterWindow::OnDestroy() {
   system_proxy_channel_ = nullptr;
   flutter_controller_ = nullptr;
   Win32Window::OnDestroy();
+}
+
+void FlutterWindow::SetWindowIcon(HICON icon) {
+  if (GetHandle() != nullptr) {
+    SendMessage(GetHandle(), WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(icon));
+    SendMessage(GetHandle(), WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(icon));
+  }
+  if (window_icon_ != nullptr) DestroyIcon(window_icon_);
+  window_icon_ = icon;
 }
 
 LRESULT FlutterWindow::MessageHandler(HWND hwnd, UINT const message,

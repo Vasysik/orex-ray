@@ -10,15 +10,17 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../app_version.dart';
+import '../../shared/l10n/orex_l10n.dart';
 
 /// Only enable this in local test builds. It does not fabricate a GitHub release.
-/// flutter run --profile --dart-define=OREXRAY_UPDATE_TEST_SAME_VERSION=true
+/// flutter build apk --profile --dart-define=OREXRAY_UPDATE_TEST_SAME_VERSION=true
 const bool orexrayUpdateTestSameVersion = bool.fromEnvironment(
   'OREXRAY_UPDATE_TEST_SAME_VERSION', defaultValue: false,
 );
 
 const _releasesApi = 'https://api.github.com/repos/Vasysik/orex-ray/releases?per_page=30';
 const _dismissKey = 'orexray_update_dismissed_release_v1';
+const _automaticOffersKey = 'orexray_update_automatic_offers_v1';
 
 class OrexRayRelease {
   const OrexRayRelease({
@@ -62,7 +64,7 @@ class OrexRayRelease {
   }
 
   static OrexRayRelease? parse(Map<String, dynamic> json, String suffix) {
-    if (json['draft'] == true) return null;
+    if (json['draft'] == true || json['prerelease'] == true) return null;
     final tag = json['tag_name'];
     if (tag is! String || tagPattern.firstMatch(tag) == null) return null;
     final match = tagPattern.firstMatch(tag)!;
@@ -100,7 +102,7 @@ class OrexRayRelease {
       assetBytes: size,
       checksumUri: shaUri,
       notes: (json['body'] is String && (json['body'] as String).trim().isNotEmpty)
-          ? (json['body'] as String).trim() : 'Описание изменений не добавлено.',
+          ? (json['body'] as String).trim() : 'No changelog provided.'.tr,
       htmlUri: html != null && html.scheme == 'https' &&
           html.host == 'github.com' &&
           html.pathSegments.length >= 3 &&
@@ -139,7 +141,8 @@ class OrexRayUpdateToken {
 enum OrexRayUpdateState { idle, checking, upToDate, available, error }
 
 class OrexRayUpdates extends ChangeNotifier {
-  OrexRayUpdates._(this.current, this._prefs);
+  OrexRayUpdates._(this.current, this._prefs)
+      : _automaticOffersEnabled = _prefs.getBool(_automaticOffersKey) ?? true;
 
   final OrexAppVersion current;
   final SharedPreferences _prefs;
@@ -148,6 +151,7 @@ class OrexRayUpdates extends ChangeNotifier {
   OrexRayRelease? available;
   String? error;
   String? _dismissed;
+  bool _automaticOffersEnabled;
   bool _disposed = false;
 
   static Future<OrexRayUpdates> create(OrexAppVersion current) async {
@@ -156,8 +160,21 @@ class OrexRayUpdates extends ChangeNotifier {
   }
 
   bool get supportsInstall => Platform.isAndroid || Platform.isWindows;
-  bool get showBanner => available != null && available!.tag != _dismissed;
+  bool get automaticOffersEnabled => _automaticOffersEnabled;
+  bool get showBanner =>
+      _automaticOffersEnabled && available != null && available!.tag != _dismissed;
   void _notify() { if (!_disposed) notifyListeners(); }
+
+  Future<void> setAutomaticOffersEnabled(bool enabled) async {
+    if (_automaticOffersEnabled == enabled) return;
+    _automaticOffersEnabled = enabled;
+    _notify();
+    await _prefs.setBool(_automaticOffersKey, enabled);
+  }
+
+  Future<void> checkAutomatically() async {
+    if (_automaticOffersEnabled) await check();
+  }
 
   Future<void> dismiss() async {
     final release = available;
@@ -177,7 +194,7 @@ class OrexRayUpdates extends ChangeNotifier {
       final suffix = await _artifactSuffix();
       final bytes = await _readSmall(Uri.parse(_releasesApi), 512 * 1024);
       final decoded = jsonDecode(utf8.decode(bytes));
-      if (decoded is! List) throw const FormatException('Некорректный ответ GitHub');
+      if (decoded is! List) throw FormatException('Invalid GitHub response'.tr);
       OrexRayRelease? newest;
       for (final raw in decoded) {
         if (raw is! Map) continue;
@@ -196,9 +213,9 @@ class OrexRayUpdates extends ChangeNotifier {
       available = newest;
       state = newest == null ? OrexRayUpdateState.upToDate : OrexRayUpdateState.available;
     } catch (e) {
-      error = e is SocketException ? 'Нет доступа к GitHub' :
-          e is TimeoutException ? 'GitHub не ответил вовремя' :
-          e is FormatException ? e.message : 'Не удалось проверить GitHub Releases';
+      error = e is SocketException ? 'No access to GitHub'.tr :
+          e is TimeoutException ? 'GitHub did not respond in time'.tr :
+          e is FormatException ? e.message : 'Failed to check GitHub Releases'.tr;
       state = OrexRayUpdateState.error;
     }
     _notify();
@@ -212,7 +229,7 @@ class OrexRayUpdates extends ChangeNotifier {
         return '$abi.apk';
       }
     }
-    throw const FormatException('Архитектура устройства не поддерживается');
+    throw FormatException('The device architecture is not supported'.tr);
   }
 
   Future<List<int>> _readSmall(Uri uri, int limit) async {
@@ -226,7 +243,7 @@ class OrexRayUpdates extends ChangeNotifier {
       var bytes = 0;
       await for (final chunk in response.timeout(const Duration(seconds: 18))) {
         bytes += chunk.length;
-        if (bytes > limit) throw const FormatException('Ответ GitHub слишком большой');
+        if (bytes > limit) throw FormatException('The GitHub response is too large'.tr);
         builder.add(chunk);
       }
       return builder.takeBytes();
@@ -244,7 +261,7 @@ class OrexRayUpdates extends ChangeNotifier {
   Future<HttpClientResponse> _request(HttpClient client, Uri uri) async {
     var next = uri;
     for (var i = 0; i < 6; i++) {
-      if (!_allowedRequestHost(next)) throw const FormatException('Недоверенный адрес загрузки');
+      if (!_allowedRequestHost(next)) throw FormatException('Untrusted download address'.tr);
       final request = await client.getUrl(next);
       request.followRedirects = false;
       request.headers.set(HttpHeaders.userAgentHeader, 'OrexRay-Updater/0.7');
@@ -252,10 +269,10 @@ class OrexRayUpdates extends ChangeNotifier {
       final response = await request.close();
       if (response.isRedirect) {
         final target = response.headers.value(HttpHeaders.locationHeader);
-        if (target == null) throw const FormatException('Редирект GitHub без адреса');
+        if (target == null) throw FormatException('GitHub redirect without an address'.tr);
         final resolved = next.resolve(target);
         if (!_allowedRequestHost(resolved)) {
-          throw const FormatException('Недоверенный редирект обновления');
+          throw FormatException('Untrusted update redirect'.tr);
         }
         await response.drain<void>();
         next = resolved;
@@ -263,7 +280,7 @@ class OrexRayUpdates extends ChangeNotifier {
       }
       return response;
     }
-    throw const FormatException('Слишком много редиректов GitHub');
+    throw FormatException('Too many GitHub redirects'.tr);
   }
 
   Future<String> download(
@@ -271,12 +288,12 @@ class OrexRayUpdates extends ChangeNotifier {
     void Function(int received, int total) onProgress,
   ) async {
     final release = available;
-    if (release == null) throw StateError('Нет доступного обновления');
+    if (release == null) throw StateError('No update available'.tr);
     token.check();
     final sums = utf8.decode(await _readSmall(release.checksumUri, 64 * 1024));
     final expected = _checksumFor(sums, release.assetName);
     if (expected == null) {
-      throw const FormatException('В GitHub Release нет SHA-256 для установщика');
+      throw FormatException('The GitHub release has no SHA-256 for the installer'.tr);
     }
     final dir = Directory('${(await getTemporaryDirectory()).path}${Platform.pathSeparator}orexray-updates');
     await dir.create(recursive: true);
@@ -290,7 +307,7 @@ class OrexRayUpdates extends ChangeNotifier {
       final response = await _request(client, release.assetUri).timeout(const Duration(seconds: 30));
       if (response.statusCode != 200) throw HttpException('HTTP ${response.statusCode}');
       if (response.contentLength >= 0 && response.contentLength != release.assetBytes) {
-        throw const FormatException('Размер установщика не совпадает с GitHub');
+        throw FormatException('Installer size does not match GitHub'.tr);
       }
       sink = part.openWrite();
       var received = 0;
@@ -298,7 +315,7 @@ class OrexRayUpdates extends ChangeNotifier {
       await for (final chunk in response.timeout(const Duration(seconds: 30))) {
         token.check();
         received += chunk.length;
-        if (received > release.assetBytes) throw const FormatException('Слишком большой установщик');
+        if (received > release.assetBytes) throw FormatException('Installer too large'.tr);
         sink.add(chunk);
         onProgress(received, release.assetBytes);
       }
@@ -306,9 +323,9 @@ class OrexRayUpdates extends ChangeNotifier {
       await sink.close();
       sink = null;
       token.check();
-      if (received != release.assetBytes) throw const FormatException('Установщик загружен не полностью');
+      if (received != release.assetBytes) throw FormatException('The installer was not fully downloaded'.tr);
       final actual = (await sha256.bind(part.openRead()).first).toString();
-      if (actual.toLowerCase() != expected) throw const FormatException('SHA-256 установщика не совпал');
+      if (actual.toLowerCase() != expected) throw FormatException('Installer SHA-256 mismatch'.tr);
       token.check();
       if (await result.exists()) await result.delete();
       await part.rename(result.path);
@@ -343,10 +360,14 @@ class OrexRayUpdates extends ChangeNotifier {
         '-NoProfile', '-NonInteractive', '-Command',
         "Start-Process -FilePath '$escaped' -Verb RunAs",
       ]);
-      if (result.exitCode != 0) throw StateError('Не удалось запустить установщик: ${result.stderr}');
+      if (result.exitCode != 0) {
+        throw StateError(
+          'Failed to launch the installer: {}'.trf([result.stderr]),
+        );
+      }
       return false;
     }
-    throw UnsupportedError('Обновления доступны только на Android и Windows');
+    throw UnsupportedError('Updates are only available on Android and Windows'.tr);
   }
 
   Future<void> deleteFile(String path) async {

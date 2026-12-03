@@ -6,7 +6,9 @@ import '../../core/settings/connection_settings_controller.dart';
 import '../../platform/android/android_startup_controller.dart';
 import '../../shared/theme/orex_palette.dart';
 import '../../shared/widgets/orex_notice.dart';
+import '../../shared/widgets/orex_dropdown.dart';
 import '../../shared/widgets/settings_section.dart';
+import '../../shared/l10n/orex_l10n.dart';
 
 class BackgroundScreen extends StatelessWidget {
   const BackgroundScreen({super.key, required this.settings, this.isAndroid});
@@ -22,35 +24,34 @@ class BackgroundScreen extends StatelessWidget {
       builder: (context, _) => ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          const SettingsPageHeader(
-            title: 'Фоновая работа',
+          SettingsPageHeader(
+            title: 'Background operation'.tr,
             subtitle:
-                'Частота статистики, уведомление и восстановление сервиса',
+                'Statistics frequency, notification and service recovery'.tr,
             icon: Icons.battery_saver_rounded,
           ),
           const SizedBox(height: 22),
           SettingsSection(
-            title: 'Статистика',
-            subtitle: 'Редкое обновление меньше будит процессор.',
+            title: 'Statistics'.tr,
+            subtitle: 'Infrequent updates wake the CPU less.'.tr,
             children: [
               ListTile(
                 leading:
                     Icon(Icons.speed_rounded, color: OrexPalette.of(context).accent),
-                title: const Text('Интервал интерфейса'),
-                subtitle: const Text(
-                  'Как часто обновлять скорость и счётчики, пока OrexRay открыт.',
+                title: Text('Interface interval'.tr),
+                subtitle: Text(
+                  'How often to update speed and counters while OrexRay is open.'.tr,
                 ),
-                trailing: DropdownButton<int>(
+                trailing: OrexDropdown<int>(
                   value: settings.statsIntervalSeconds,
-                  underline: const SizedBox.shrink(),
-                  items: const [
-                    DropdownMenuItem(value: 1, child: Text('1 с')),
-                    DropdownMenuItem(value: 2, child: Text('2 с')),
-                    DropdownMenuItem(value: 3, child: Text('3 с')),
-                    DropdownMenuItem(value: 5, child: Text('5 с')),
-                    DropdownMenuItem(value: 10, child: Text('10 с')),
-                    DropdownMenuItem(value: 15, child: Text('15 с')),
-                    DropdownMenuItem(value: 30, child: Text('30 с')),
+                  items: [
+                    DropdownMenuItem(value: 1, child: Text('1 s'.tr)),
+                    DropdownMenuItem(value: 2, child: Text('2 s'.tr)),
+                    DropdownMenuItem(value: 3, child: Text('3 s'.tr)),
+                    DropdownMenuItem(value: 5, child: Text('5 s'.tr)),
+                    DropdownMenuItem(value: 10, child: Text('10 s'.tr)),
+                    DropdownMenuItem(value: 15, child: Text('15 s'.tr)),
+                    DropdownMenuItem(value: 30, child: Text('30 s'.tr)),
                   ],
                   onChanged: (value) {
                     if (value != null) settings.setStatsIntervalSeconds(value);
@@ -63,19 +64,18 @@ class BackgroundScreen extends StatelessWidget {
                   leading: Icon(Icons.notifications_active_outlined,
                     color: OrexPalette.of(context).accent,
                   ),
-                  title: const Text('Интервал уведомления'),
-                  subtitle: const Text(
-                    'Как часто обновлять скорость в фоновом уведомлении.',
+                  title: Text('Notification interval'.tr),
+                  subtitle: Text(
+                    'How often to update the speed in the background notification.'.tr,
                   ),
-                  trailing: DropdownButton<int>(
+                  trailing: OrexDropdown<int>(
                     value: settings.notificationStatsIntervalSeconds,
-                    underline: const SizedBox.shrink(),
-                    items: const [
-                      DropdownMenuItem(value: 5, child: Text('5 с')),
-                      DropdownMenuItem(value: 10, child: Text('10 с')),
-                      DropdownMenuItem(value: 15, child: Text('15 с')),
-                      DropdownMenuItem(value: 30, child: Text('30 с')),
-                      DropdownMenuItem(value: 60, child: Text('1 мин')),
+                    items: [
+                      DropdownMenuItem(value: 5, child: Text('5 s'.tr)),
+                      DropdownMenuItem(value: 10, child: Text('10 s'.tr)),
+                      DropdownMenuItem(value: 15, child: Text('15 s'.tr)),
+                      DropdownMenuItem(value: 30, child: Text('30 s'.tr)),
+                      DropdownMenuItem(value: 60, child: Text('1 min'.tr)),
                     ],
                     onChanged: (value) {
                       if (value != null) {
@@ -90,22 +90,20 @@ class BackgroundScreen extends StatelessWidget {
                 leading: Icon(Icons.timer_outlined,
                   color: OrexPalette.of(context).accent,
                 ),
-                title: const Text('Интервал пинга'),
+                title: Text('Ping interval'.tr),
                 subtitle: Text(
                   showAndroidNotificationSettings
-                      ? 'Как часто проверять активный маршрут. В фоне работает '
-                          'только при включённом пинге в уведомлении.'
-                      : 'Как часто проверять активный маршрут во время подключения.',
+                      ? 'How often to check the active route. In the background it only works when notification ping is enabled.'.tr
+                      : 'How often to check the active route while connected.'.tr,
                 ),
-                trailing: DropdownButton<int>(
+                trailing: OrexDropdown<int>(
                   value: settings.pingIntervalSeconds,
-                  underline: const SizedBox.shrink(),
-                  items: const [
-                    DropdownMenuItem(value: 15, child: Text('15 с')),
-                    DropdownMenuItem(value: 30, child: Text('30 с')),
-                    DropdownMenuItem(value: 60, child: Text('1 мин')),
-                    DropdownMenuItem(value: 120, child: Text('2 мин')),
-                    DropdownMenuItem(value: 300, child: Text('5 мин')),
+                  items: [
+                    DropdownMenuItem(value: 15, child: Text('15 s'.tr)),
+                    DropdownMenuItem(value: 30, child: Text('30 s'.tr)),
+                    DropdownMenuItem(value: 60, child: Text('1 min'.tr)),
+                    DropdownMenuItem(value: 120, child: Text('2 min'.tr)),
+                    DropdownMenuItem(value: 300, child: Text('5 min'.tr)),
                   ],
                   onChanged: (value) {
                     if (value != null) settings.setPingIntervalSeconds(value);
@@ -118,9 +116,9 @@ class BackgroundScreen extends StatelessWidget {
                   leading: Icon(Icons.notifications_rounded,
                     color: OrexPalette.of(context).accent,
                   ),
-                  title: const Text('Показывать уведомления'),
-                  subtitle: const Text(
-                    'Видимость меняется в системных настройках Android.',
+                  title: Text('Show notifications'.tr),
+                  subtitle: Text(
+                    'Visibility is changed in the Android system settings.'.tr,
                   ),
                   trailing: const Icon(Icons.open_in_new_rounded),
                   mouseCursor: SystemMouseCursors.click,
@@ -131,10 +129,9 @@ class BackgroundScreen extends StatelessWidget {
                   secondary: Icon(Icons.notifications_active_outlined,
                     color: OrexPalette.of(context).accent,
                   ),
-                  title: const Text('Скорость в уведомлении'),
-                  subtitle: const Text(
-                    'Показывать текущие ↓/↑. Если выключено и интерфейс закрыт, '
-                    'stats-loop полностью останавливается.',
+                  title: Text('Speed in notification'.tr),
+                  subtitle: Text(
+                    'Show current ↓/↑. If disabled and the interface is closed, the stats loop stops completely.'.tr,
                   ),
                   value: settings.showNotificationSpeed,
                   onChanged: settings.setShowNotificationSpeed,
@@ -144,10 +141,9 @@ class BackgroundScreen extends StatelessWidget {
                   secondary: Icon(Icons.network_ping_rounded,
                     color: OrexPalette.of(context).accent,
                   ),
-                  title: const Text('Пинг в уведомлении'),
-                  subtitle: const Text(
-                    'Если выключено и интерфейс закрыт, фоновые проверки пинга '
-                    'полностью останавливаются.',
+                  title: Text('Ping in notification'.tr),
+                  subtitle: Text(
+                    'If disabled and the interface is closed, background ping checks stop completely.'.tr,
                   ),
                   value: settings.showNotificationPing,
                   onChanged: settings.setShowNotificationPing,
@@ -157,29 +153,26 @@ class BackgroundScreen extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           SettingsSection(
-            title: 'Подписки',
-            subtitle: 'Без фонового таймера: проверка выполняется при запуске '
-                'и возврате в приложение.',
+            title: 'Subscriptions'.tr,
+            subtitle: 'No background timer: checks run on launch and when returning to the app.'.tr,
             children: [
               ListTile(
                 leading: Icon(Icons.cloud_sync_outlined,
                   color: OrexPalette.of(context).accent,
                 ),
-                title: const Text('Автообновление подписок'),
-                subtitle: const Text(
-                  'Обновлять только просроченные подписки. Интервал провайдера, '
-                  'если он указан, тоже учитывается.',
+                title: Text('Subscription auto-update'.tr),
+                subtitle: Text(
+                  'Update only overdue subscriptions. The provider interval, if specified, is also respected.'.tr,
                 ),
-                trailing: DropdownButton<int>(
+                trailing: OrexDropdown<int>(
                   value: settings.subscriptionAutoUpdateHours,
-                  underline: const SizedBox.shrink(),
-                  items: const [
-                    DropdownMenuItem(value: 0, child: Text('Выкл.')),
-                    DropdownMenuItem(value: 1, child: Text('1 ч')),
-                    DropdownMenuItem(value: 6, child: Text('6 ч')),
-                    DropdownMenuItem(value: 12, child: Text('12 ч')),
-                    DropdownMenuItem(value: 24, child: Text('1 день')),
-                    DropdownMenuItem(value: 72, child: Text('3 дня')),
+                  items: [
+                    DropdownMenuItem(value: 0, child: Text('Off'.tr)),
+                    DropdownMenuItem(value: 1, child: Text('1 h'.tr)),
+                    DropdownMenuItem(value: 6, child: Text('6 h'.tr)),
+                    DropdownMenuItem(value: 12, child: Text('12 h'.tr)),
+                    DropdownMenuItem(value: 24, child: Text('1 day'.tr)),
+                    DropdownMenuItem(value: 72, child: Text('3 days'.tr)),
                   ],
                   onChanged: (value) {
                     if (value != null) {
@@ -193,21 +186,19 @@ class BackgroundScreen extends StatelessWidget {
                 leading: Icon(Icons.monitor_heart_outlined,
                   color: OrexPalette.of(context).accent,
                 ),
-                title: const Text('Метаданные подписок'),
-                subtitle: const Text(
-                  'Проверять квоту, срок и ссылки через лёгкий HEAD-запрос '
-                  'при открытии и возврате в приложение. Серверы не скачиваются.',
+                title: Text('Subscription metadata'.tr),
+                subtitle: Text(
+                  'Check quota, expiry and links via a lightweight HEAD request on open and when returning to the app. Servers are not downloaded.'.tr,
                 ),
-                trailing: DropdownButton<int>(
+                trailing: OrexDropdown<int>(
                   value: settings.subscriptionMetadataRefreshMinutes,
-                  underline: const SizedBox.shrink(),
-                  items: const [
-                    DropdownMenuItem(value: 0, child: Text('Выкл.')),
-                    DropdownMenuItem(value: 10, child: Text('10 мин')),
-                    DropdownMenuItem(value: 30, child: Text('30 мин')),
-                    DropdownMenuItem(value: 60, child: Text('1 ч')),
-                    DropdownMenuItem(value: 360, child: Text('6 ч')),
-                    DropdownMenuItem(value: 720, child: Text('12 ч')),
+                  items: [
+                    DropdownMenuItem(value: 0, child: Text('Off'.tr)),
+                    DropdownMenuItem(value: 10, child: Text('10 min'.tr)),
+                    DropdownMenuItem(value: 30, child: Text('30 min'.tr)),
+                    DropdownMenuItem(value: 60, child: Text('1 h'.tr)),
+                    DropdownMenuItem(value: 360, child: Text('6 h'.tr)),
+                    DropdownMenuItem(value: 720, child: Text('12 h'.tr)),
                   ],
                   onChanged: (value) {
                     if (value != null) {
@@ -222,15 +213,15 @@ class BackgroundScreen extends StatelessWidget {
             const SizedBox(height: 16),
             SettingsSection(
               title: 'Windows',
-              subtitle: 'Поведение окна и фоновой работы OrexRay.',
+              subtitle: 'Window and background behavior of OrexRay.'.tr,
               children: [
                 SwitchListTile(
                   secondary: Icon(Icons.login_rounded,
                     color: OrexPalette.of(context).accent,
                   ),
-                  title: const Text('Запускать вместе с Windows'),
-                  subtitle: const Text(
-                    'Стартовать скрыто в трее после входа в систему.',
+                  title: Text('Run at Windows startup'.tr),
+                  subtitle: Text(
+                    'Start hidden in the tray after sign-in.'.tr,
                   ),
                   value: settings.autoStart,
                   onChanged: settings.setAutoStart,
@@ -240,9 +231,9 @@ class BackgroundScreen extends StatelessWidget {
                   secondary: Icon(Icons.flash_on_rounded,
                     color: OrexPalette.of(context).accent,
                   ),
-                  title: const Text('Подключаться при запуске'),
-                  subtitle: const Text(
-                    'Автоматически включать выбранный профиль после старта OrexRay.',
+                  title: Text('Connect on launch'.tr),
+                  subtitle: Text(
+                    'Automatically enable the selected profile after OrexRay starts.'.tr,
                   ),
                   value: settings.autoConnectOnStartup,
                   onChanged: settings.setAutoConnectOnStartup,
@@ -252,10 +243,9 @@ class BackgroundScreen extends StatelessWidget {
                   secondary: Icon(Icons.system_update_alt_rounded,
                     color: OrexPalette.of(context).accent,
                   ),
-                  title: const Text('Сворачивать в трей при закрытии'),
-                  subtitle: const Text(
-                    'Если выключено, крестик остановит подключение и '
-                    'завершит OrexRay.',
+                  title: Text('Minimize to tray on close'.tr),
+                  subtitle: Text(
+                    'If disabled, the close button will stop the connection and quit OrexRay.'.tr,
                   ),
                   value: settings.closeToTray,
                   onChanged: settings.setCloseToTray,
@@ -265,10 +255,9 @@ class BackgroundScreen extends StatelessWidget {
                   secondary: Icon(Icons.admin_panel_settings_outlined,
                     color: OrexPalette.of(context).accent,
                   ),
-                  title: const Text('Запускать с правами администратора'),
-                  subtitle: const Text(
-                    'На следующем запуске запросит UAC. Автоповышение работает '
-                    'только для защищённой установки OrexRay в Program Files.',
+                  title: Text('Run as administrator'.tr),
+                  subtitle: Text(
+                    'The next launch will request UAC. Auto-elevation only works for a protected OrexRay installation in Program Files.'.tr,
                   ),
                   value: settings.windowsRunAsAdministrator,
                   onChanged: settings.setWindowsRunAsAdministrator,
@@ -281,16 +270,16 @@ class BackgroundScreen extends StatelessWidget {
             SettingsSection(
               title: 'Android service',
               subtitle:
-                  'OrexRay работает как foreground VPN-service, даже когда интерфейс закрыт.',
+                  'OrexRay runs as a foreground VPN service even when the interface is closed.'.tr,
               children: [
                 SwitchListTile(
                   secondary: Icon(Icons.flash_on_rounded,
                     color: OrexPalette.of(context).accent,
                   ),
                   title:
-                      const Text('Подключаться после запуска и перезагрузки'),
-                  subtitle: const Text(
-                    'В приложении — сразу после старта. После reboot Android — восстановить последний VPN, если разрешение VPN уже выдано.',
+                      Text('Connect after launch and reboot'.tr),
+                  subtitle: Text(
+                    'In the app — right after launch. After an Android reboot — restore the last VPN if VPN permission has already been granted.'.tr,
                   ),
                   value: settings.autoConnectOnStartup,
                   onChanged: settings.setAutoConnectOnStartup,
@@ -300,18 +289,18 @@ class BackgroundScreen extends StatelessWidget {
                   secondary: Icon(Icons.restart_alt_rounded,
                     color: OrexPalette.of(context).accent,
                   ),
-                  title: const Text('Восстанавливать после убийства процесса'),
-                  subtitle: const Text(
-                      'Android повторно поднимет последнее активное подключение, когда это разрешено системой'),
+                  title: Text('Restore after the process is killed'.tr),
+                  subtitle: Text(
+                      'Android will bring the last active connection back up when the system allows it'.tr),
                   value: settings.restartServiceOnKill,
                   onChanged: settings.setRestartServiceOnKill,
                 ),
                 const Divider(height: 1),
                  ListTile(
                   leading: Icon(Icons.eco_outlined, color: OrexPalette.of(context).accent),
-                  title: Text('Энергосбережение'),
+                  title: Text('Power saving'.tr),
                   subtitle: Text(
-                      'В фоне stats-loop полностью останавливается, если скорость в уведомлении выключена; VPN и watchdog продолжают работать.'),
+                      'In the background the stats loop stops completely if notification speed is off; the VPN and watchdog keep running.'.tr),
                 ),
               ],
             ),
@@ -330,7 +319,7 @@ Future<void> _openAndroidNotificationSettings(BuildContext context) async {
     if (!context.mounted) return;
     OrexNotice.show(
       context,
-      const SnackBar(content: Text('Не удалось открыть настройки уведомлений')),
+      SnackBar(content: Text('Failed to open notification settings'.tr)),
     );
   }
 }

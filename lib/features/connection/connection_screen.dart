@@ -6,8 +6,10 @@ import '../../shared/theme/orex_palette.dart';
 import '../../shared/widgets/orex_confirm_dialog.dart';
 import '../../shared/widgets/orex_edit_dialog.dart';
 import '../../shared/widgets/orex_proxy_copy.dart';
+import '../../shared/widgets/orex_radio_group.dart';
 import '../../shared/widgets/settings_section.dart';
 import '../home/tunnel_controller.dart';
+import '../../shared/l10n/orex_l10n.dart';
 
 class ConnectionScreen extends StatelessWidget {
   const ConnectionScreen({
@@ -31,19 +33,19 @@ class ConnectionScreen extends StatelessWidget {
         return ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            const SettingsPageHeader(
-              title: 'Подключение',
-              subtitle: 'Режим работы и локальные точки входа OrexRay',
+            SettingsPageHeader(
+              title: 'Connection'.tr,
+              subtitle: 'Operating mode and OrexRay local entry points'.tr,
               icon: Icons.route_rounded,
             ),
             const SizedBox(height: 22),
             SettingsSection(
-              title: 'Режим',
+              title: 'Mode'.tr,
               subtitle: locked
-                  ? 'Сначала отключи OrexRay, чтобы сменить режим.'
-                  : 'Выбери, какой трафик должен проходить через Xray.',
+                  ? 'Disconnect OrexRay first to change the mode.'.tr
+                  : 'Choose which traffic should go through Xray.'.tr,
               children: [
-                RadioGroup<ConnectionMode>(
+                OrexRadioGroup<ConnectionMode>(
                   groupValue: tunnel.mode,
                   onChanged: (mode) {
                     if (mode != null && tunnel.canChangeMode) {
@@ -70,8 +72,8 @@ class ConnectionScreen extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             SettingsSection(
-              title: 'Сеть',
-              subtitle: 'Локальные порты SOCKS5/HTTP и параметры доступа.',
+              title: 'Network'.tr,
+              subtitle: 'Local SOCKS5/HTTP ports and access parameters.'.tr,
               children: [
                 ListTile(
                   enabled: !locked,
@@ -99,7 +101,7 @@ class ConnectionScreen extends StatelessWidget {
                       ? null
                       : () => _editNumber(
                             context,
-                            title: 'SOCKS5 порт',
+                            title: 'SOCKS5 port'.tr,
                             current: settings.socksPort,
                             min: 1,
                             max: 65535,
@@ -133,7 +135,7 @@ class ConnectionScreen extends StatelessWidget {
                       ? null
                       : () => _editNumber(
                             context,
-                            title: 'HTTP порт',
+                            title: 'HTTP port'.tr,
                             current: settings.httpPort,
                             min: 1,
                             max: 65535,
@@ -144,9 +146,9 @@ class ConnectionScreen extends StatelessWidget {
                 SwitchListTile(
                   secondary:
                       Icon(Icons.lan_rounded, color: OrexPalette.of(context).accent),
-                  title: const Text('Доступ из локальной сети'),
+                  title: Text('LAN access'.tr),
                   subtitle:
-                      const Text('Слушать 0.0.0.0 вместо только localhost'),
+                      Text('Listen on 0.0.0.0 instead of localhost only'.tr),
                   value: settings.allowLan,
                   onChanged: locked
                       ? null
@@ -156,9 +158,9 @@ class ConnectionScreen extends StatelessWidget {
                 SwitchListTile(
                   secondary: Icon(Icons.multiple_stop_rounded,
                       color: OrexPalette.of(context).accent),
-                  title: const Text('Прокси параллельно VPN'),
-                  subtitle: const Text(
-                    'Оставлять SOCKS5 и HTTP доступными, пока работает TUN/VPN',
+                  title: Text('Proxy alongside VPN'.tr),
+                  subtitle: Text(
+                    'Keep SOCKS5 and HTTP available while TUN/VPN is running'.tr,
                   ),
                   value: settings.localProxyInVpn,
                   onChanged: locked ? null : settings.setLocalProxyInVpn,
@@ -168,7 +170,7 @@ class ConnectionScreen extends StatelessWidget {
             const SizedBox(height: 16),
             SettingsSection(
               title: 'VPN',
-              subtitle: 'Применяется к TUN/VPN режиму на Android и Windows.',
+              subtitle: 'Applies to TUN/VPN mode on Android and Windows.'.tr,
               children: [
                 ListTile(
                   enabled: !locked,
@@ -177,7 +179,7 @@ class ConnectionScreen extends StatelessWidget {
                     color: editableIconColor,
                   ),
                   title: const Text('MTU'),
-                  subtitle: Text('${settings.mtu} байт'),
+                  subtitle: Text('{} bytes'.trf([settings.mtu])),
                   trailing: Icon(
                     Icons.chevron_right_rounded,
                     color: chevronColor,
@@ -224,7 +226,7 @@ class _ProxyCopyButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return IconButton(
-      tooltip: 'Копировать $protocol',
+      tooltip: 'Copy {}'.trf([protocol]),
       icon: const Icon(Icons.copy_rounded, size: 19),
       onPressed: () {
         final box = context.findRenderObject();
@@ -254,16 +256,13 @@ Future<void> _setAllowLan(
 
   final confirmed = await showDialog<bool>(
         context: context,
-        builder: (dialogContext) => const OrexConfirmDialog(
+        builder: (dialogContext) => OrexConfirmDialog(
           icon: Icons.warning_amber_rounded,
-          title: 'Открыть прокси в локальную сеть?',
+          title: 'Expose the proxy to the LAN?'.tr,
           content: Text(
-            'SOCKS5 и HTTP-прокси OrexRay сейчас не требуют пароль. '
-            'После включения другие устройства в этой локальной сети смогут '
-            'использовать твой прокси, если соединение не блокирует firewall. '
-            'Включай это только в доверенной сети.',
+            'OrexRay SOCKS5 and HTTP proxies currently require no password. Once enabled, other devices on this LAN will be able to use your proxy unless a firewall blocks the connection. Enable this only on a trusted network.'.tr,
           ),
-          confirmLabel: 'Открыть доступ',
+          confirmLabel: 'Allow access'.tr,
         ),
       ) ??
       false;
@@ -288,7 +287,7 @@ Future<void> _editNumber(
     validator: (rawValue) {
       final value = int.tryParse(rawValue.trim());
       if (value == null || value < min || value > max) {
-        return 'Допустимо от $min до $max';
+        return 'Allowed from {} to {}'.trf([min, max]);
       }
       return null;
     },

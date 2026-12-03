@@ -189,26 +189,24 @@ class AmbientBackground extends StatelessWidget {
     // colors. Keep the classic Orex ambient gradient even with glass off.
     final appearance = theme.extension<OrexGlassAppearance>();
     final glassEnabled = appearance?.enabled ?? true;
-    if (!glassEnabled && !original) {
-      return ColoredBox(color: palette.background, child: child);
-    }
     final blur = appearance?.blur ?? 18.0;
     final usePreblur = preblurred && glassEnabled && blur > 0;
+    final showAmbient = glassEnabled || original;
     final ambient = DecoratedBox(
       decoration: BoxDecoration(
         gradient: original
             ? (dark ? OrexColors.ambientDark : OrexColors.ambientLight)
             : RadialGradient(
-          center: const Alignment(-0.6, -0.8),
-          radius: 1.4,
-          colors: [
-            Color.alphaBlend(
-              palette.accent.withValues(alpha: 0.15),
-              palette.background,
-            ),
-            palette.background,
-          ],
-        ),
+                center: const Alignment(-0.6, -0.8),
+                radius: 1.4,
+                colors: [
+                  Color.alphaBlend(
+                    palette.accent.withValues(alpha: 0.15),
+                    palette.background,
+                  ),
+                  palette.background,
+                ],
+              ),
       ),
       child: Stack(
         children: [
@@ -222,28 +220,31 @@ class AmbientBackground extends StatelessWidget {
             left: -40,
             child: _Blob(palette.secondary.withValues(alpha: 0.16), 300),
           ),
-          if (!usePreblur) child,
         ],
       ),
     );
-    if (!usePreblur) return ambient;
-
-    // Rasterize the stationary gradient/blob layer once, keeping the same
-    // sigma as home glass. The content above remains fully responsive.
-    return ColoredBox(
-      color: palette.background,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          RepaintBoundary(
-            child: ImageFiltered(
-              imageFilter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-              child: ambient,
-            ),
-          ),
-          child,
-        ],
-      ),
+    // Keep the content in the same slot when changing the background filter.
+    // Moving the shell between the two background branches remounts its pages.
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        Positioned.fill(
+          child: usePreblur
+              ? ColoredBox(
+                  color: palette.background,
+                  child: RepaintBoundary(
+                    child: ImageFiltered(
+                      imageFilter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+                      child: ambient,
+                    ),
+                  ),
+                )
+              : showAmbient
+                  ? ambient
+                  : ColoredBox(color: palette.background),
+        ),
+        child,
+      ],
     );
   }
 }

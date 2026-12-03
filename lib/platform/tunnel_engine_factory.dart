@@ -5,6 +5,7 @@ import '../core/apps/app_routing_controller.dart';
 import '../core/profiles/profiles_controller.dart';
 import '../core/settings/connection_settings_controller.dart';
 import '../core/tunnel/tunnel_engine.dart';
+import '../core/tunnel/tunnel_models.dart';
 import 'android/android_xray_engine.dart';
 import 'common/unsupported_tunnel_engine.dart';
 import 'windows/windows_xray_engine.dart';
@@ -16,7 +17,12 @@ TunnelEngine createTunnelEngine({
   OrexAppVersion appVersion = OrexAppVersion.fallback,
 }) {
   if (Platform.isWindows) {
-    return WindowsXrayEngine(settings: settings, appVersion: appVersion);
+    return WindowsXrayEngine(
+      settings: settings,
+      appVersion: appVersion,
+      localProxyOnly:
+          !settings.supportedModes.contains(ConnectionMode.systemProxy),
+    );
   }
   if (Platform.isAndroid) {
     return AndroidXrayEngine(

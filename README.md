@@ -1,54 +1,128 @@
 # OrexRay
 
-Тёплый Xray-клиент на **Flutter** для **Android** и **Windows**. OrexRay
-объединяет системный VPN, системный прокси, локальные SOCKS5/HTTP-прокси,
-профили VLESS/VMess/Trojan/Shadowsocks/SOCKS/HTTP, балансировщики и per-app маршрутизацию в одном интерфейсе в
-визуальном стиле Orex.
+[![Download from GitHub Releases](https://img.shields.io/badge/Download-Releases-C87E4F?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Vasysik/orex-ray/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-8a8a8a?style=for-the-badge)](LICENSE)
 
-Текущая версия задаётся только в `pubspec.yaml` в поле `version`.
+A friendly **Xray client** for **Android** and **Windows**, built with Flutter.
+System VPN, system proxy, local SOCKS5/HTTP proxies, VLESS / VMess / Trojan /
+Shadowsocks / SOCKS / HTTP profiles, balancers and per-app routing — in one
+warm, glassy interface with a squirrel.
 
-История изменений: [CHANGELOG.md](CHANGELOG.md).
+**English** · [Русский](README.ru.md) · [Changelog](CHANGELOG.md)
 
-Текущая сборка находится в стадии private beta / dogfood, но фокус уже не на добавлении базовых режимов, а на надёжности long-running VPN. Android VPN уже
-пропускает реальный TCP/UDP-трафик через Xray, работает в фоне и может
-одновременно поднимать локальные SOCKS5/HTTP-прокси. Windows-часть поддерживает
-системный прокси, локальный прокси и отдельный TUN-режим. Это уже рабочий
-клиент, но перед широкой раздачей ещё нужны длительные тесты на разных
-прошивках, сетях и профилях.
+<p align="center">
+  <img src="docs/screenshots/android-home.png" width="31%" alt="Android VPN connected with live traffic and latency">
+  <img src="docs/screenshots/android-profiles.png" width="31%" alt="Android profile list">
+  <img src="docs/screenshots/android-appearance.png" width="31%" alt="Built-in themes and language settings">
+</p>
 
-## 1. Продуктовый фокус
+## Why OrexRay
 
-OrexRay не строится как «одна большая кнопка TUN». Режим подключения является
-отдельной частью продукта, потому что разным приложениям и платформам нужны
-разные способы маршрутизации.
+- **One-tap VPN** — Android `VpnService` with real TCP/UDP through Xray,
+  running in the background as a foreground service, with a Quick Settings
+  tile that works even when the app is closed.
+- **Every connection mode** — full TUN VPN, Windows system proxy, and local
+  SOCKS5 (`127.0.0.1:20808`) / HTTP (`127.0.0.1:20809`) proxies for manual
+  app configuration.
+- **Full Xray profiles** — VLESS/REALITY, VMess, Trojan, Shadowsocks, SOCKS
+  and HTTP without artificial simplification. Import links, subscriptions,
+  QR codes, raw JSON or full configs.
+- **Balancers** — pick the lowest-ping server automatically, round-robin, or
+  random per connection. Groups of servers stay dynamic.
+- **Split tunneling** — choose which apps use the VPN and which bypass it
+  (Android).
+- **Subscriptions** — HTTP/HTTPS subscription auto-updates, quota and expiry
+  tracking, HEAD-based metadata refresh.
+- **Themes** — a neutral gray theme out of the box, several built-in presets,
+  and a full theme editor: colors, glass panels, mascots, JSON export/import.
+- **Two languages** — Russian and English, following the system by default.
 
-Главные принципы:
-
-- единая Flutter-кодовая база для Android и Windows;
-- нативный Android `VpnService` для полного системного VPN;
-- системный прокси как основной мягкий режим Windows;
-- локальные SOCKS5 и HTTP-прокси для ручной настройки приложений;
-- VLESS/REALITY и другие параметры Xray-профиля без искусственного упрощения;
-- честное разделение UI, профилей, Xray-конфига и платформенных движков;
-- Orex UX: оригинальная тёплая тема со стеклянными панелями, медными
-  акцентами и белочкой, а также встроенные и пользовательские темы оформления.
-
-## 2. Режимы подключения
+## Install
 
 ### Android
 
-Поддерживаются два пользовательских режима:
+Download the latest APK for your device (`arm64-v8a` fits most modern phones)
+from [GitHub Releases](https://github.com/Vasysik/orex-ray/releases) and
+install it. OrexRay can update itself in-app via GitHub Releases.
 
-- **VPN** — весь выбранный трафик проходит через Android `VpnService` и TUN;
-- **Локальный прокси** — Xray поднимает SOCKS5/HTTP без системного VPN.
+### Windows
 
-В VPN-режиме OrexRay по умолчанию также поднимает локальные прокси. Это нужно,
-например, когда приложение исключено из TUN, но настроено на локальный SOCKS5
-вручную.
+Download the installer (`OrexRay-<version>-x64-setup.exe`) from
+[GitHub Releases](https://github.com/Vasysik/orex-ray/releases). TUN/VPN mode
+requires administrator rights; system proxy and local proxy modes work
+without them.
 
-Плитка **OrexRay VPN** в быстрых настройках Android хранит состояние вне
-Flutter-процесса. Поэтому после закрытия интерфейса она умеет и остановить VPN,
-и снова запустить последнее успешное VPN-подключение без открытия приложения.
+## Quick start
+
+1. Open **Profiles** and import a link (`vless://`, `vmess://`, `trojan://`,
+   `ss://`, `socks5://`, `http(s)://`), a subscription URL, a QR code, or Xray
+   JSON.
+2. Back on **Home**, tap the big round button.
+3. Optional: tune routing in **Connection**, split tunneling in **Apps**, and
+   themes in **Interface**.
+
+## Documentation
+
+- [Release builds](docs/release-builds.md) · [Android release](docs/release-android.md) · [Windows release](docs/release-windows.md)
+- [Contribute translations](docs/localization.md)
+- [In-app updates via GitHub Releases](docs/github-app-updates.md)
+- [Android debugging / ADB](docs/android-debugging.md)
+
+## Build from source
+
+```bash
+flutter pub get
+flutter build apk --release        # Android
+flutter build windows --release    # Windows
+```
+
+The version is set only in `pubspec.yaml` (`version:` field).
+
+## License
+
+OrexRay is distributed under the [MIT](LICENSE) license: the source code can
+be used, modified and distributed, including commercially, as long as the
+copyright notice and the license text are preserved. The software is provided
+"as is", without warranties. See also [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+<details>
+<summary><b>Full documentation</b> — product focus, connection modes, reliability, profiles, themes, balancers, security, architecture</summary>
+
+## 1. Product focus
+
+OrexRay is not built as "one big TUN button". The connection mode is a
+separate part of the product, because different apps and platforms need
+different routing approaches.
+
+Core principles:
+
+- a single Flutter codebase for Android and Windows;
+- native Android `VpnService` for a full system VPN;
+- system proxy as the primary soft mode on Windows;
+- local SOCKS5 and HTTP proxies for manual app configuration;
+- VLESS/REALITY and other Xray profile parameters without artificial
+  simplification;
+- honest separation of UI, profiles, Xray config and platform engines;
+- Orex UX: the original warm theme with glass panels, copper accents and the
+  squirrel, plus built-in and user-defined themes.
+
+## 2. Connection modes
+
+### Android
+
+Two user-facing modes are supported:
+
+- **VPN** — all selected traffic goes through the Android `VpnService` and
+  TUN;
+- **Local proxy** — Xray exposes SOCKS5/HTTP without a system VPN.
+
+In VPN mode OrexRay also brings up the local proxies by default. This is
+useful, for example, when an app is excluded from the TUN but is manually
+configured to use the local SOCKS5.
+
+The **OrexRay VPN** tile in Android Quick Settings keeps its state outside
+the Flutter process. After the interface is closed it can both stop the VPN
+and start the last successful VPN connection again without opening the app.
 
 ```text
 Android apps
@@ -66,429 +140,456 @@ Android apps
 
 ### Windows
 
-Поддерживаются три режима:
+Three modes are supported:
 
-- **Системный прокси** — OrexRay поднимает локальный HTTP proxy и подключает к
-  нему настройки Windows;
-- **VPN / TUN** — режим для полного трафика;
-- **Локальный прокси** — SOCKS5/HTTP без изменения системных настроек.
+- **System proxy** — OrexRay raises a local HTTP proxy and points the Windows
+  settings at it;
+- **VPN / TUN** — the mode for full traffic capture;
+- **Local proxy** — SOCKS5/HTTP without changing system settings.
 
-Системный прокси остаётся самым лёгким режимом Windows: он не требует TUN для
-приложений, которые умеют использовать системные proxy-настройки.
+The system proxy stays the lightest Windows mode: it does not need TUN for
+apps that know how to use the system proxy settings.
 
-На Windows OrexRay запускается в одном экземпляре. Крестик по умолчанию скрывает
-окно в системный трей; это поведение отключается на экране **Фон**. Там же можно
-включить запуск вместе с Windows и отдельное автоматическое подключение выбранного
-профиля. Автозапуск стартует скрыто в трее.
+On Windows OrexRay runs as a single instance. The close button hides the
+window to the system tray by default; this behavior can be disabled on the
+**Background** screen. The same screen offers starting with Windows and a
+separate automatic connection of the selected profile. Autostart launches
+hidden into the tray.
 
-Команда **Выход** в трее сначала останавливает туннель и восстанавливает системный
-прокси, а уже затем завершает приложение. Запущенный Xray привязывается к процессу
-OrexRay на уровне Windows, поэтому не должен оставаться сиротой после аварийного
-завершения клиента.
+The tray **Exit** command first stops the tunnel and restores the system
+proxy, and only then quits the application. The running Xray is bound to the
+OrexRay process at the Windows level, so it does not stay orphaned after a
+client crash.
 
-Windows TUN перед каждым стартом определяет активный физический интерфейс и явно
-привязывает к нему outbound Xray. OrexRay игнорирует уведомления от собственного
-TUN и не пересобирает соединение, если Windows сообщила об изменении сети, но
-физический outbound фактически остался прежним. После реальной смены
-Wi‑Fi/Ethernet/точки доступа TUN пересобирается с новым интерфейсом.
+Before every start, Windows TUN detects the active physical interface and
+explicitly binds the Xray outbound to it. OrexRay ignores notifications from
+its own `OrexRay` interface and does not rebuild the connection when Windows
+reports a network change but the physical outbound actually stayed the same.
+After a real Wi‑Fi/Ethernet/hotspot change the TUN is rebuilt with the new
+interface.
 
-Windows TUN использует возможности Xray Core 26.4.13 для настройки gateway,
-DNS, системной таблицы маршрутов и явной привязки outbound к физическому
-интерфейсу. Диагностика best-route Windows остаётся advisory-сигналом: она не
-останавливает уже работающий TUN только потому, что `GetBestInterface` вернул имя
-физического адаптера. Реальный acceptance test для TUN — сменившийся внешний IP и
-проходящий IPv4/IPv6-трафик.
+Windows TUN relies on Xray Core 26.4.13 capabilities for gateway, DNS, the
+system route table and explicit outbound binding to the physical interface.
+The Windows best-route diagnostic stays an advisory signal: it does not stop
+an already working TUN just because `GetBestInterface` returned the name of
+the physical adapter. The real acceptance test for TUN is a changed external
+IP and passing IPv4/IPv6 traffic.
 
+## Long-running connection reliability
 
-## Надёжность long-running подключения
+The current branch has an improved recovery contour for the "forgot the VPN
+exists" scenario:
 
-В текущей ветке доработан recovery-контур для сценария «забыл, что VPN существует»:
+- Windows receives resume and IP-interface change events from the OS;
+- events of the own `OrexRay` interface are filtered natively;
+- noisy notifications that did not change the physical outbound do not
+  restart Xray;
+- the active TUN is rebuilt with a new outbound binding after a real physical
+  network change;
+- if the network changes again right during recovery, the event is not lost
+  and is re-evaluated after a short cooldown;
+- the best public IPv4/IPv6 route is diagnosed, but the advisory check does
+  not kill a working TUN;
+- the Xray watchdog classifies unexpected exits and does not restart on fatal
+  configuration errors, occupied ports and Access Denied;
+- safe crash/transient exits are restarted with backoff;
+- the watchdog budget is 3 automatic restarts per 60 seconds;
+- before every Windows start only orphan processes with the exact path to the
+  managed `xray.exe` are removed;
+- the system proxy is restored after stop/crash and does not overwrite
+  someone else's change;
+- the Android foreground service stays `START_STICKY`, and a separate
+  core watchdog raises Xray after an unexpected stop;
+- optional auto-connect on Android can restore the last successful VPN after
+  a reboot if the VPN permission was already granted.
 
-- Windows получает события resume и изменения IP-интерфейсов от ОС;
-- события собственного интерфейса `OrexRay` отфильтровываются нативно;
-- шумные уведомления, не изменившие физический outbound, не перезапускают Xray;
-- активный TUN после реальной смены физической сети пересобирается с новой
-  outbound-привязкой;
-- если сеть меняется повторно прямо во время recovery, событие не теряется и
-  переоценивается после короткого cooldown;
-- диагностируется лучший публичный IPv4/IPv6-маршрут, но advisory-проверка не убивает рабочий TUN;
-- Xray watchdog классифицирует неожиданный exit и не перезапускает фатальные ошибки
-  конфигурации, занятые порты и Access Denied;
-- безопасные crash/transient exits перезапускаются с backoff;
-- лимит watchdog — 3 автоматических рестарта за 60 секунд;
-- перед каждым Windows-стартом удаляются только orphan-процессы с точным путём к
-  управляемому `xray.exe`;
-- system proxy восстанавливается после stop/crash и не затирает чужое изменение;
-- Android foreground service остаётся `START_STICKY`, а отдельный core-watchdog
-  поднимает Xray при неожиданной остановке;
-- опциональное auto-connect на Android умеет восстановить последний успешный VPN
-  после reboot, если разрешение VPN уже было выдано.
+For the strictest always-on scenario it is still better to additionally
+enable the Android system **Always-on VPN** feature: its lifecycle is managed
+by the OS itself.
 
-Для максимально жёсткого always-on сценария Android всё равно лучше дополнительно
-включать системную функцию **Always-on VPN**: её жизненным циклом управляет сама ОС.
+## Diagnostics
 
-## Диагностика
+The **Diagnostics** screen shows:
 
-Экран **Диагностика** показывает:
+- OrexRay and Xray versions;
+- mode, profile and runtime state;
+- PID and local ports;
+- the Windows system proxy state;
+- the physical outbound interface and an advisory snapshot of the best
+  IPv4/IPv6 route for Windows TUN;
+- the watchdog/restart budget, last error and exit code;
+- up to 100 lines of the merged `[OrexRay]` + `[Xray]` log.
 
-- версии OrexRay и Xray;
-- режим, профиль и runtime-state;
-- PID и локальные порты;
-- состояние системного proxy Windows;
-- физический outbound-интерфейс и advisory-снимок лучшего IPv4/IPv6-маршрута Windows TUN;
-- watchdog/restart budget, последнюю ошибку и exit code;
-- до 100 строк объединённого журнала `[OrexRay]` + `[Xray]`.
+The Xray log level setting lives on the same screen. At `debug` level, noisy
+Xray lines are evicted earlier than OrexRay's own records, so recovery and
+watchdog decisions stay visible in the report.
 
-Настройка уровня логов Xray находится на этом же экране. При `debug` шумные строки
-Xray вытесняются раньше служебных записей OrexRay, поэтому решения recovery и
-watchdog остаются видимыми в отчёте.
+The **Copy report** button additionally redacts UUIDs, `vless://` links and
+typical secret fields. The report is meant for bug reports without publishing
+the access configuration.
 
-Кнопка **Скопировать отчёт** повторно редактирует UUID, `vless://` ссылки и типичные
-secret-поля. Отчёт предназначен для bug report без публикации конфигурации доступа.
+On Windows, engine maintenance lives in **About → Engine**. The
+**Reinstall Xray Core** button only works while the tunnel is disconnected,
+restores the pinned Core version and verifies the archive against the
+built-in SHA-256. Installation into Program Files requires administrator
+rights; portable/debug builds are repaired in their own directory without
+reinstalling the whole OrexRay.
 
-На Windows обслуживание движка вынесено в **О приложении → Движок**. Кнопка
-**Переустановить Xray Core** работает только при отключённом туннеле,
-восстанавливает закреплённую версию Core и проверяет архив по встроенному SHA-256.
-Для установки в Program Files нужны права администратора; portable/debug-сборки
-ремонтируются в своём каталоге без переустановки всего OrexRay.
+## Exit flags and WARP
 
-## Флаги выхода и WARP
+After a successful connection OrexRay can verify the exit through the local
+HTTP proxy of Xray itself. From the Cloudflare trace response only the
+country code, the WARP flag and the check time are stored — the exit IP is
+not stored. The profile card shows the exit country flag, and WARP is marked
+with a compact branded Cloudflare badge.
 
-После успешного подключения OrexRay может проверить выход через локальный HTTP
-proxy самого Xray. Из ответа Cloudflare trace сохраняются только код страны,
-признак WARP и время проверки — выходной IP не сохраняется. На карточке профиля показывается флаг страны выхода, а WARP отмечается
-компактным фирменным значком Cloudflare.
+## 3. Profiles and Xray import
 
-## 3. Профили и импорт Xray
+Profiles can be:
 
-Профили можно:
+- imported from proxy links and Xray JSON;
+- imported one by one via QR code: camera scanning on Android, QR recognition
+  from PNG/JPEG on Windows;
+- exported individually as a share link (VLESS, VMess, Trojan, Shadowsocks,
+  SOCKS5, HTTP(S)) — in addition to the existing Xray JSON export;
+- added as standard HTTP(S) subscriptions, updated manually and
+  automatically;
+- read from a subscription as a raw list of
+  `vless://`/`vmess://`/`trojan://`/`ss://`, a legacy Base64 list or Xray
+  JSON;
+- read subscription metadata `profile-title`, `subscription-userinfo`,
+  `profile-update-interval`, `support-url`, `profile-web-page-url` and
+  `announce` from HTTP headers, `#`- or `//`-lines of the body; string
+  metadata is understood both in plain text and in `base64:` UTF-8, and body
+  values take priority over same-named HTTP headers;
+- imported as a JSON object `{...}` or array `[...]`;
+- read from a local `.json` file and an HTTP(S) link;
+- exported as a single JSON object or selected profiles as an array;
+- copied to the clipboard directly without an intermediate file;
+- created and edited manually;
+- multi-selected with a long press for mass ping/export/delete;
+- mass selection of servers and subscriptions is kept separate: "Select all"
+  applies only to the current section;
+- grouped into custom user groups;
+- each subscription expands right in the "Subscriptions" section as a group
+  with its servers — without a duplicate folder in "Servers";
+- reordered with drag-and-drop inside the current manual group;
+- a group is selected with a long press together with all its content, and
+  can then be dragged as a single block;
+- a manual group can be dissolved without deleting its profiles; to delete a
+  whole group with content just select it and use the regular mass delete;
+- quick route selection from the home page via collapsible groups: the group
+  of the current profile expands immediately, and if there are only plain
+  ungrouped servers, the quick picker stays flat without an extra "Servers"
+  row;
+- the active route can be changed both from home and right from the profile
+  list; the selection is displayed immediately, and stop/start runs
+  sequentially without blocking the UI.
 
-- импортировать из proxy-ссылок и Xray JSON;
-- импортировать один профиль через QR-код: сканирование камерой на Android,
-  распознавание QR из PNG/JPEG на Windows;
-- экспортировать отдельный профиль как share-link (VLESS, VMess, Trojan,
-  Shadowsocks, SOCKS5, HTTP(S)) — помимо прежнего экспорта Xray JSON;
-- добавлять стандартные HTTP(S)-подписки, обновлять их вручную и автоматически;
-- читать из подписки raw-список `vless://`/`vmess://`/`trojan://`/`ss://`,
-  legacy Base64-список или JSON Xray;
-- читать метаданные подписки `profile-title`, `subscription-userinfo`,
-  `profile-update-interval`, `support-url`, `profile-web-page-url` и `announce`
-  из HTTP-заголовков, `#`- или `//`-строк тела; строковые metadata
-  понимаются и в plain text, и в `base64:` UTF-8, а значения из тела имеют
-  приоритет над одноимёнными HTTP-заголовками;
-- импортировать JSON как объект `{...}` или массив `[...]`;
-- читать JSON из локального `.json` и HTTP(S)-ссылки;
-- экспортировать один профиль как JSON-объект или выбранные профили массивом;
-- копировать JSON прямо в буфер обмена без промежуточного файла;
-- создать и редактировать вручную;
-- выделять долгим нажатием несколько серверов для mass ping/export/delete;
-- держать массовое выделение серверов и подписок раздельным: «Выбрать всё» действует только в текущем разделе;
-- объединять ручные профили в пользовательские группы;
-- раскрывать каждую подписку прямо в разделе «Подписки» как группу со своими серверами — без дублирующей папки в разделе «Серверы»;
-- менять порядок серверов drag-and-drop внутри текущей ручной группы;
-- выделять группу долгим нажатием вместе со всем её содержимым, а затем перетаскивать группу как единый блок;
-- расформировывать ручную группу без удаления профилей; для удаления всей группы с содержимым достаточно выделить её и использовать обычное массовое удаление;
-- быстро выбирать маршрут с главной страницы через сворачиваемые группы; группа текущего профиля раскрывается сразу, а если есть только обычные несгруппированные серверы — быстрый выбор остаётся плоским без лишней строки «Серверы»;
-- менять активный маршрут и с главной, и прямо из списка профилей; выбор
-  отображается сразу, а stop/start выполняется последовательно без блокировки UI.
+If several profiles have identical names, the list shows an additional short
+label with their ID so the servers are not confused. Identical names are not
+forbidden and do not affect profile uniqueness.
 
-Если у нескольких профилей одинаковые названия, в списке показывается
-дополнительная короткая метка их ID, чтобы не путать серверы. Одинаковые
-имена не запрещены и не влияют на уникальность самих профилей.
+A subscription is stored as a separate source: its URL does not turn into an
+HTTP proxy. On update OrexRay replaces only the servers of that subscription,
+keeping manually added profiles. Deleting a subscription deletes only the
+servers that belong to it. On Android, subscription URLs are saved through
+the same protected storage channel as profiles. The subscription card shows
+the standard `subscription-userinfo` as used/total/remaining traffic and the
+expiry date, and `support-url` and `profile-web-page-url` as the "Support"
+and "Account" actions. Between full updates OrexRay does not download the
+whole server list just for the quota: on launch and on returning to the
+foreground a lightweight HTTP HEAD is performed when needed. The metadata
+check interval is configured separately from the server update interval and
+can be disabled completely. If the provider does not support HEAD, the
+metadata simply refreshes on the next regular GET. An error of such a check
+does not affect working profiles.
 
+Server auto-update does not keep a permanent background timer: on launch and
+on returning to the foreground only the age of the last successful update is
+checked. The user sets the minimum interval in "Background", and if the
+provider sent `profile-update-interval`, OrexRay does not update the
+subscription more often than that recommendation. A failed automatic attempt
+does not destroy the old servers and does not block the app launch. On the
+first request OrexRay uses its own User-Agent; if the panel returned an
+unsupported answer, the request is retried once with a compatibility
+User-Agent, because some panels pick the subscription format by User-Agent.
 
-Подписка хранится как отдельный источник: её URL не превращается в HTTP-proxy.
-При обновлении OrexRay заменяет только серверы этой подписки, сохраняя вручную
-добавленные профили. Удаление подписки удаляет только принадлежащие ей серверы.
-На Android URL подписок сохраняются через тот же защищённый storage channel, что
-и профили. Карточка подписки показывает стандартный `subscription-userinfo` как
-использованный/общий/оставшийся трафик и срок действия, а `support-url` и
-`profile-web-page-url` — как действия «Поддержка» и «Кабинет». Между полными
-обновлениями OrexRay не скачивает весь список серверов только ради квоты: при
-запуске и возврате в foreground при необходимости выполняется лёгкий HTTP HEAD.
-Интервал проверки метаданных настраивается отдельно от интервала обновления
-серверов и может быть полностью отключён. Если провайдер HEAD не поддерживает,
-метаданные просто обновятся при следующем обычном GET. Ошибка такой проверки не
-затрагивает рабочие профили.
+Service subscription nodes that point to loopback (`localhost`,
+`127.0.0.0/8`, `::1`) do not enter the server list: their names are kept as
+raw/legacy informational provider strings and are shown in the subscription
+card through a `·` separator. OrexRay does not try to extract a numeric quota
+from arbitrary remarks like "80/80GB": a full traffic bar and expiry are only
+built from the standard `subscription-userinfo`. The "Support" and "Account"
+buttons are created only from explicit `support-url` and
+`profile-web-page-url`; OrexRay does not guess links by node names or
+remarks.
 
-Автообновление серверов не держит постоянный фоновый таймер: при запуске
-OrexRay и при возвращении приложения в foreground проверяется только срок
-последнего успешного обновления. Пользователь задаёт минимальный интервал в
-«Фоновая работа», а если провайдер прислал `profile-update-interval`, OrexRay не
-обновляет подписку чаще этой рекомендации. Неудачная автоматическая попытка не
-уничтожает старые серверы и не блокирует запуск приложения. При первом запросе
-OrexRay использует собственный User-Agent; если панель вернула неподдерживаемый
-ответ, запрос один раз повторяется с compatibility User-Agent, поскольку некоторые
-панели выбирают формат подписки по User-Agent.
+Vendor-specific encrypted links (`happ://crypto...`) and provider
+subscriptions requiring a special `X-HWID` or non-standard client
+identification are not yet considered supported standard subscriptions.
 
-Служебные subscription-ноды, которые указывают на loopback (`localhost`,
-`127.0.0.0/8`, `::1`), не попадают в список серверов: их названия сохраняются
-как raw/legacy-информационные строки провайдера и показываются в карточке
-подписки через разделитель `·`. OrexRay не пытается извлечь из произвольных
-remark вроде «80/80GB» числовую квоту: полноценная шкала трафика и срок строятся
-только из стандартного `subscription-userinfo`.
-Кнопки «Поддержка» и «Кабинет» создаются только из явных `support-url` и
-`profile-web-page-url`; OrexRay не угадывает ссылки по именам или remark нод.
+The editor supports the main parameters already used by the current Xray
+config builder:
 
-Vendor-specific encrypted-ссылки (`happ://crypto...`) и провайдерские подписки,
-требующие специальный `X-HWID` или нестандартную идентификацию клиента, пока
-не считаются поддержанными стандартными подписками.
-
-Редактор поддерживает основные параметры, которые уже используются текущим
-Xray config builder:
-
-- адрес, порт и UUID;
+- address, port and UUID;
 - flow;
 - security: `none`, `tls`, `reality`;
 - transport: RAW/TCP, WebSocket, gRPC, XHTTP, HTTPUpgrade;
 - SNI, fingerprint, ALPN;
-- REALITY public key/password и short ID;
-- path, host и gRPC service name;
+- REALITY public key/password and short ID;
+- path, host and gRPC service name;
 
-Добавление нового профиля **не переключает активный маршрут автоматически**.
-При первом профиле он становится выбранным, потому что другого маршрута ещё
-нет.
+Adding a new profile **does not switch the active route automatically**. On
+the very first profile it becomes selected, because no other route exists
+yet.
 
-## Оформление и пользовательские темы
+## Appearance and custom themes
 
-В разделе «Интерфейс» доступны оригинальный Orex и четыре встроенных пресета:
-«Серая тема Орешка», **Soft Lime**, **Hardcore Red** и **Hacker Green**.
-Пресеты используют собственные палитры и маскотов. Серая тема сочетает
-графитовый фон, медные акценты и полупрозрачные панели.
+The "Interface" section offers the original Orex and four built-in presets:
+**Oreshka Gray**, **Soft Lime**, **Hardcore Red** and **Hacker Green**. The
+presets use their own palettes and mascots. The gray theme combines a
+graphite background, copper accents and translucent panels.
 
-Редактор тем позволяет менять цвета интерфейса, маскота, прозрачность,
-силу размытия и свечение стекла; изменения видны во время редактирования.
-Можно создавать собственные темы, копировать встроенные пресеты без изменения
-оригинала, сохранять свои варианты и импортировать/экспортировать переносимые
-JSON-файлы с изображением. Цвета состояний подключения в интерфейсе и Windows-
-трее учитывают текущую палитру.
+The theme editor allows changing interface colors, the mascot, transparency,
+blur strength and glass glow; changes are visible while editing. You can
+create your own themes, copy built-in presets without changing the original,
+save your variants and import/export portable JSON files with an image.
+Connection state colors in the interface and the Windows tray follow the
+current palette.
 
-На Android часть стеклянных панелей главной использует оптимизацию фонового
-размытия. При этом сам эффект стекла остаётся требовательным к растеризации
-на некоторых устройствах; его можно отключить в настройках оформления.
+On Android, some of the home glass panels use background blur optimization.
+The glass effect itself remains rasterization-heavy on some devices; it can
+be disabled in the appearance settings.
 
-## 4. Быстрая смена маршрута
+## 4. Quick route switching
 
-Название активного маршрута на главной открывает Orex choice sheet — ту же
-визуальную модель, что быстрый выбор аудиоустройств в Orex Messenger.
+The name of the active route on home opens the Orex choice sheet — the same
+visual model as the quick audio device picker in Orex Messenger.
 
-Во время активного соединения смена профиля разрешена. OrexRay выполняет
-контролируемое переподключение:
+Switching profiles is allowed during an active connection. OrexRay performs
+a controlled reconnect:
 
 ```text
-активный профиль A
+active profile A
         ↓
-выбор профиля B
+profile B selected
         ↓
-остановка текущего core
+stopping the current core
         ↓
-сохранение B как активного
+saving B as active
         ↓
-запуск в том же режиме
+starting in the same mode
         ↓
-активный профиль B
+active profile B
 ```
 
-Режим подключения при этом сохраняется: VPN остаётся VPN, локальный proxy —
-локальным proxy.
+The connection mode is preserved: VPN stays VPN, local proxy stays local
+proxy.
 
-## 5. Балансировщики
+## 5. Balancers
 
-Балансировщик создаётся прямо в OrexRay и используется как обычный маршрут.
-Достаточно одного сервера: это полезно как заготовка, для fallback-сценариев и
-для динамических папок. Можно выбрать отдельные серверы, целые пользовательские
-группы и группы подписок, а также смешивать оба способа. Выбор устроен так же,
-как быстрый переключатель на главной: группы раскрываются, а внутри видны их
-серверы и индивидуальные checkbox'ы.
+A balancer is created right in OrexRay and used like a regular route. A
+single server is enough: this is useful as a draft, for fallback scenarios
+and for dynamic folders. You can pick individual servers, whole custom
+groups and subscription groups, and mix both ways. The picker works like the
+quick switcher on home: groups expand and their servers and individual
+checkboxes are visible inside.
 
-Папка в балансировщике остаётся **динамическим источником**: если в неё позже
-добавится профиль или подписка обновит набор серверов, состав балансировщика
-изменится автоматически. В Xray-конфиг передаётся уже разрешённый набор
-outbound'ов; отдельной искусственной иерархии тегов OrexRay не создаёт.
+A folder in a balancer remains a **dynamic source**: if a profile is added to
+it later or a subscription updates the server set, the balancer composition
+changes automatically. The resolved set of outbounds is passed into the Xray
+config; OrexRay does not create a separate artificial tag hierarchy.
 
-Стратегии:
+Strategies:
 
 - Random;
 - Round Robin;
 - Least Ping.
 
-Для Xray Observatory используется общий URL из «Сеть → Проверка задержки».
-В самом балансировщике остаётся только интервал наблюдения; отдельный probe URL
-там больше не настраивается.
+The Xray Observatory uses the shared URL from "Network → Latency check". The
+balancer itself keeps only the observation interval; a separate probe URL is
+no longer configured there.
 
-Поддерживается fallback:
+Fallback is supported:
 
-- без fallback;
+- no fallback;
 - `direct`;
 - `block`;
-- отдельный VLESS-профиль.
+- a separate VLESS profile.
 
-Fallback-профиль не включается в основной selector балансировщика. Он получает
-отдельный outbound и используется только как запасной маршрут.
+The fallback profile is not included in the balancer's main selector. It gets
+its own outbound and is used only as a backup route.
 
-## 6. Ping и статистика
+## 6. Ping and statistics
 
-Ping можно обновить:
+Ping can be refreshed:
 
-- для всех профилей на странице профилей;
-- для одного профиля;
-- нажатием прямо на показатель ping на главной.
+- for all profiles on the profiles page;
+- for a single profile;
+- by tapping the ping indicator on home.
 
-Текущая проверка измеряет TCP latency до адреса и порта сервера. Это быстрый
-показатель доступности, а не полный VLESS/REALITY handshake.
+The current check measures TCP latency to the server address and port. It is
+a quick availability indicator, not a full VLESS/REALITY handshake.
 
-Во время соединения UI показывает:
+While connected the UI shows:
 
-- текущую скорость скачивания;
-- текущую скорость отдачи;
-- ping активного маршрута;
-- общий входящий и исходящий трафик;
-- длительность соединения.
+- current download speed;
+- current upload speed;
+- ping of the active route;
+- total incoming and outgoing traffic;
+- connection duration.
 
-Интервалы разделены: частота UI-статистики и частота обновления Android
-notification настраиваются независимо, а ping имеет свой интервал. На Windows
-этот интервал управляет периодической end-to-end проверкой активного маршрута;
-на Android её выполняет foreground VPN-service. Если UI закрыт и соответствующий
-показатель notification выключен, его periodic task полностью останавливается.
+Intervals are separated: the UI statistics frequency and the Android
+notification refresh frequency are configured independently, and ping has its
+own interval. On Windows this interval controls the periodic end-to-end check
+of the active route; on Android it is performed by the foreground VPN
+service. If the UI is closed and the corresponding notification indicator is
+off, its periodic task stops completely.
 
-В Android foreground notification отображаются профиль, скорости и задержка в
-компактном виде, например:
+The Android foreground notification shows the profile, speeds and latency in
+a compact form, for example:
 
 ```text
-↓ 4.8 MB/s · ↑ 620 KB/s · 52 мс
+↓ 4.8 MB/s · ↑ 620 KB/s · 52 ms
 ```
 
-## 7. Split tunneling Android
+## 7. Android split tunneling
 
-OrexRay умеет строить per-app VPN в трёх режимах:
+OrexRay can build a per-app VPN in three modes:
 
-- все приложения;
-- все, кроме выбранных;
-- только выбранные.
+- all apps;
+- all except selected;
+- only selected.
 
-Список приложений поддерживает:
+The app list supports:
 
-- поиск по названию и package name;
-- фильтр системных приложений;
-- фильтр только выбранных;
-- иконки приложений.
+- search by name and package name;
+- system apps filter;
+- selected-only filter;
+- app icons.
 
-Чтобы не блокировать интерфейс на устройствах с большим количеством пакетов,
-метаданные и иконки разделены: список загружается без огромного batch из
-bitmap-данных, а иконки запрашиваются лениво для видимых строк.
+To avoid blocking the interface on devices with many packages, metadata and
+icons are separated: the list loads without a huge batch of bitmap data, and
+icons are requested lazily for the visible rows.
 
-## 8. Фоновая работа Android
+## 8. Android background operation
 
-Android разделяет UI и VPN по процессам: Flutter работает в `ru.orex.ray`, а
-foreground `VpnService`, Xray, TUN и Quick Settings — в `ru.orex.ray:vpn`.
-Поэтому выгрузка тяжёлого UI-процесса при memory pressure не обязана уничтожать
-туннель. Package-level force-stop со стороны прошивки всё равно останавливает
-оба процесса.
+Android separates UI and VPN by process: Flutter runs in `ru.orex.ray`, and
+the foreground `VpnService`, Xray, TUN and Quick Settings — in
+`ru.orex.ray:vpn`. So unloading the heavy UI process under memory pressure
+does not have to destroy the tunnel. A package-level force-stop from the
+firmware still stops both processes.
 
-Фоновая часть отвечает за:
+The background part is responsible for:
 
-- жизненный цикл Xray core;
-- TUN file descriptor;
-- статистику трафика;
-- обновление уведомления;
-- кнопку отключения из уведомления;
-- восстановление последнего соединения после пересоздания service.
+- the Xray core lifecycle;
+- the TUN file descriptor;
+- traffic statistics;
+- notification updates;
+- the disconnect button in the notification;
+- restoring the last connection after the service is recreated.
 
-Частота UI-статистики, notification-статистики и ping настраивается отдельно.
-В фоне stats-loop и ping-loop существуют только при реально активном consumer:
-если показатель выключен либо Android запретил notification channel, лишний
-polling прекращается. OrexRay не держит постоянный wake lock только ради
-счётчиков.
+The frequency of UI statistics, notification statistics and ping is
+configured separately. In the background the stats loop and the ping loop
+exist only with a really active consumer: if the indicator is off or Android
+has forbidden the notification channel, the extra polling stops. OrexRay does
+not hold a permanent wake lock just for counters.
 
-На Android 7+ доступна системная плитка **OrexRay VPN** для панели быстрых
-настроек рядом с Bluetooth и фонариком. Она включает последний VPN, который
-успешно запускался из приложения, и отключает активный VPN без открытия Flutter
-UI. Конфиг для повторного запуска хранится в том же Keystore-backed encrypted
-storage, что и restart state. Если VPN ещё ни разу не запускался или системе
-нужно первое разрешение, плитка открывает только необходимый системный flow.
+On Android 7+ the system tile **OrexRay VPN** is available for the quick
+settings panel next to Bluetooth and the flashlight. It enables the last VPN
+that was successfully started from the app, and disables the active VPN
+without opening the Flutter UI. The config for the restart is stored in the
+same Keystore-backed encrypted storage as the restart state. If the VPN has
+never been started yet or the system needs the first permission, the tile
+opens only the required system flow.
 
-## 9. DNS, маршрутизация и GeoData
+## 9. DNS, routing and GeoData
 
-Для новой установки DNS по умолчанию задаётся как **DNS через VPN**: `1.1.1.1` и `8.8.8.8` попадают в TUN и идут через Xray. Системный DNS остаётся отдельным осознанным вариантом; также доступны готовые пресеты и пользовательский список серверов.
+For a fresh installation the default DNS is **DNS over VPN**: `1.1.1.1` and
+`8.8.8.8` enter the TUN and go through Xray. System DNS remains a separate
+deliberate option; ready-made presets and a custom server list are also
+available.
 
-Маршрутизация поддерживает:
+Routing supports:
 
-- private networks напрямую;
+- private networks directly;
 - protocol sniffing;
-- GeoData rules для `direct`, `proxy` и `block`.
+- GeoData rules for `direct`, `proxy` and `block`.
 
-GeoData-раздел умеет:
+The GeoData section can:
 
-- показывать состояние `geoip.dat` и `geosite.dat`;
-- обновлять официальные файлы;
-- проверять SHA-256 перед заменой;
-- импортировать собственный `geoip.dat` или `geosite.dat`;
-- включать автообновление.
+- show the state of `geoip.dat` and `geosite.dat`;
+- update the official files;
+- verify SHA-256 before replacement;
+- import a custom `geoip.dat` or `geosite.dat`;
+- enable auto-update.
 
-Пользовательские `.dat` считаются доверенным вводом пользователя: OrexRay не
-пытается «исправлять» их содержимое и передаёт их Xray при следующем запуске
-core.
+Custom `.dat` files are considered trusted user input: OrexRay does not try
+to "fix" their content and passes them to Xray on the next core start.
 
-## 10. Безопасность и ограничения
+## 10. Security and limitations
 
-Для Android release предусмотрены базовые защитные меры:
+Basic protective measures are in place for the Android release:
 
-- release-сборка не должна молча подписываться debug-ключом;
-- VLESS/REALITY-профили на Android сохраняются через Keystore-backed encrypted
-  storage;
-- restart state foreground service хранится зашифрованно;
-- Android backup для чувствительных app data отключён;
-- cleartext traffic для сетевого стека приложения запрещён;
-- VPN service не экспортируется;
-- release-логи OrexRay сокращены;
-- локальные прокси слушают `127.0.0.1` по умолчанию.
+- a release build must not silently sign itself with the debug key;
+- VLESS/REALITY profiles on Android are saved through Keystore-backed
+  encrypted storage;
+- the restart state of the foreground service is stored encrypted;
+- Android backup is disabled for sensitive app data;
+- cleartext traffic is forbidden for the app network stack;
+- the VPN service is not exported;
+- OrexRay release logs are reduced;
+- local proxies listen on `127.0.0.1` by default.
 
-Остаточные границы:
+Residual boundaries:
 
-- режим LAN proxy открывает порт на `0.0.0.0` и требует осознанного включения;
-- пользовательская GeoData доверяется Xray parser;
-- сторонний Xray core остаётся частью доверенной вычислительной базы;
-- Windows release устанавливается в Program Files; bundled `xray.exe`,
-  `wintun.dll` и GeoData перепроверяются по закреплённому архиву перед запуском;
-- автозапуск с повышенными правами является opt-in и разрешён только для
-  Program Files-установки;
-- Windows-профили ещё требуют отдельного прохода по защищённому локальному
-  хранению перед более широкой desktop-раздачей.
+- the LAN proxy mode opens a port on `0.0.0.0` and requires deliberate
+  enabling;
+- custom GeoData is trusted to the Xray parser;
+- the third-party Xray core remains part of the trusted computing base;
+- the Windows release installs into Program Files; the bundled `xray.exe`,
+  `wintun.dll` and GeoData are re-verified against the pinned archive before
+  launch;
+- autostart with elevated rights is opt-in and allowed only for a Program
+  Files installation;
+- Windows profiles still need a separate pass over protected local storage
+  before wider desktop distribution.
 
-## 11. Архитектура
+## 11. Architecture
 
 ```text
 lib/
-  app/                  bootstrap и корневое приложение
+  app/                  bootstrap and the root application
   core/
     apps/               per-app routing state
-    geodata/            обновление и импорт GeoData
-    profiles/           профили, persistence, ping
-    settings/           режимы, DNS, proxy и background settings
-    tunnel/             модели и интерфейсы движка
-    xray/               генератор Xray JSON
+    geodata/            GeoData update and import
+    profiles/           profiles, persistence, ping
+    settings/           modes, DNS, proxy and background settings
+    tunnel/             engine models and interfaces
+    xray/               Xray JSON generator
   features/
-    home/               подключение, статистика, быстрый выбор
-    profiles/           профили и балансировщики
-    connection/         режимы и порты
+    home/               connection, statistics, quick picker
+    profiles/           profiles and balancers
+    connection/         modes and ports
     apps/               split tunneling
-    network/            DNS и routing
+    network/            DNS and routing
     geodata/            GeoData UI
-    background/         startup, foreground-service и recovery settings
-    diagnostics/        runtime-диагностика и безопасный отчёт
-    appearance/         тема
-    about/              информация о сборке
+    background/         startup, foreground-service and recovery settings
+    diagnostics/        runtime diagnostics and safe report
+    appearance/         theme
+    about/              build information
   platform/
     android/            Flutter ↔ Android engine bridge
-    windows/            Xray process и Windows modes
+    windows/            Xray process and Windows modes
   shared/
     theme/              Orex glass UI
     widgets/            reusable Orex components
 
 android/app/src/main/kotlin/ru/orex/ray/
-  MainActivity.kt                       Flutter IPC bridge к :vpn process
+  MainActivity.kt                       Flutter IPC bridge to the :vpn process
   OrexRayTunnelEvents.kt                cross-process runtime events
-  OrexRayVpnService.kt                  foreground VPN service в :vpn process
+  OrexRayVpnService.kt                  foreground VPN service in :vpn process
   OrexRayQuickSettingsTileService.kt    Quick Settings VPN toggle
   OrexRayVpnPermissionActivity.kt       first-run native permission bridge
   OrexRayStartIntentStore.kt            encrypted reconnect state
@@ -497,16 +598,17 @@ android/app/src/main/kotlin/ru/orex/ray/
   AndroidSecureStore.kt                 Android Keystore-backed storage
 ```
 
-Главный принцип: `ProfilesController` хранит маршруты, `XrayConfigBuilder`
-строит mode-specific конфиг, а `TunnelController` управляет жизненным циклом
-подключения. UI не должен напрямую запускать native core.
+The main principle: `ProfilesController` stores the routes,
+`XrayConfigBuilder` builds the mode-specific config, and `TunnelController`
+manages the connection lifecycle. The UI must not start the native core
+directly.
 
-## 12. Проверка, debug и release
+## 12. Verification, debug and release
 
-Сборки теперь устроены одинаково с Orex Messenger: общий builder
-`tool\build_channel.ps1` и две короткие точки входа — debug/release.
+Builds are organized the same way as in Orex Messenger: the shared builder
+`tool\build_channel.ps1` and two short entry points — debug/release.
 
-Базовый quality gate:
+The basic quality gate:
 
 ```powershell
 flutter pub get
@@ -514,19 +616,19 @@ flutter analyze --no-pub
 flutter test --no-pub
 ```
 
-Настоящая debug-сборка Android + Windows:
+A full debug build of Android + Windows:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tool\build_debug.ps1
 ```
 
-Release Android + Windows:
+Release of Android + Windows:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tool\build_release.ps1
 ```
 
-Платформу можно ограничить одинаковым параметром:
+The platform can be limited with the same parameter:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tool\build_debug.ps1 -Platform android
@@ -535,7 +637,7 @@ powershell -ExecutionPolicy Bypass -File tool\build_release.ps1 -Platform androi
 powershell -ExecutionPolicy Bypass -File tool\build_release.ps1 -Platform windows
 ```
 
-Артефакты имеют одну схему имени и лежат в `dist\<debug|release>\<version>\`:
+Artifacts share one naming scheme and live in `dist\<debug|release>\<version>\`:
 
 ```text
 OrexRay-<version>-debug.apk
@@ -547,93 +649,91 @@ OrexRay-<version>-x64-setup.exe
 SHA256SUMS.txt
 ```
 
-Debug Android использует отдельный application id `ru.orex.ray.debug` и имя
-`OrexRay Debug`, поэтому может быть установлен рядом с release. Windows debug
-упаковывается целиком вместе с DLL/assets и pinned Xray Core; один `.exe` отдельно
-не является полноценной portable-сборкой.
+Debug Android uses a separate application id `ru.orex.ray.debug` and the name
+`OrexRay Debug`, so it can be installed next to the release. The Windows
+debug is packed whole together with DLL/assets and the pinned Xray Core; a
+single `.exe` alone is not a full portable build.
 
-Для ADB-сценариев есть отдельный сборщик диагностики:
+For ADB scenarios there is a separate diagnostics collector:
 
 ```powershell
-# Собрать debug, установить на подключённый телефон, запустить и начать capture:
+# Build debug, install it on the connected phone, launch and start capture:
 powershell -ExecutionPolicy Bypass -File tool\collect_orexray_android_logs.ps1 `
   -PrepareDebug -Area vpn-switch
 
-# Проверить отмену зависшего connecting:
+# Check the cancellation of a stuck connecting:
 powershell -ExecutionPolicy Bypass -File tool\collect_orexray_android_logs.ps1 `
   -Area vpn-cancel
 
-# Снять batterystats/power/alarm/jobscheduler:
+# Capture batterystats/power/alarm/jobscheduler:
 powershell -ExecutionPolicy Bypass -File tool\collect_orexray_android_logs.ps1 `
   -Area battery
 ```
 
-Подробности:
+Details:
 
-- [общая схема сборок](docs/release-builds.md);
+- [general build scheme](docs/release-builds.md);
 - [Android release](docs/release-android.md);
 - [Windows release](docs/release-windows.md);
-- [обновление приложения через GitHub Releases](docs/github-app-updates.md);
+- [app updates via GitHub Releases](docs/github-app-updates.md);
 - [Android debug/ADB](docs/android-debugging.md).
 
-Release автоматически подписывается Gradle через `android/key.properties` или
-`OREX_ANDROID_*`. Debug использует обычный Android debug signing. Release keystore
-хранится отдельно от репозитория и не пересоздаётся между версиями.
+The release is automatically signed by Gradle via `android/key.properties` or
+`OREX_ANDROID_*`. Debug uses the regular Android debug signing. The release
+keystore is stored separately from the repository and is not recreated
+between versions.
 
-### Обновление самого приложения
+### Updating the app itself
 
-Нативный OrexRay проверяет новые выпуски после запуска, не блокируя интерфейс.
-Источник — [GitHub Releases](https://github.com/Vasysik/orex-ray/releases)
-этого репозитория, включая выпуски **Pre-release**. При наличии новой версии
-появляется плашка с переходом к окну изменений; закрытие плашки скрывает
-только конкретный тег. Ручная проверка доступна в разделе «О приложении».
+The native OrexRay checks for new releases after launch without blocking the
+interface. The source is [GitHub Releases](https://github.com/Vasysik/orex-ray/releases)
+of this repository, including **Pre-release** builds. When a new version is
+available, a banner appears leading to the changelog; closing the banner
+hides only that specific tag. A manual check is available in the "About"
+section.
 
-Перед установкой OrexRay скачивает подходящий для платформы APK либо Windows
-EXE, показывает прогресс и сверяет SHA-256 с опубликованным `SHA256SUMS.txt`.
-На Android используется штатный установщик пакетов, на Windows — Inno Setup.
-Профили и настройки при обычной установке поверх прежней версии сохраняются.
+Before installing, OrexRay downloads the APK or Windows EXE appropriate for
+the platform, shows progress and verifies SHA-256 against the published
+`SHA256SUMS.txt`. Android uses the regular package installer, Windows — Inno
+Setup. Profiles and settings are preserved during a regular install over the
+previous version.
 
-Для пользователей достаточно обновления через приложение; для публикации нового
-выпуска разработчик по-прежнему создаёт GitHub Release с установщиками и
-контрольными суммами. Подробности — в
-[инструкции по обновлениям](docs/github-app-updates.md).
+For users, updating through the app is enough; to publish a new release, the
+developer still creates a GitHub Release with installers and checksums.
+Details — in the [update guide](docs/github-app-updates.md).
 
-## 13. Текущий статус
+## 13. Current status
 
-**0.7.0+13** — релиз от **27 октября 2026 года**:
+**0.7.0+13** — release of **October 27, 2026**:
 
-- встроенное обновление OrexRay с GitHub Releases (Android и Windows),
-  описанием изменений, прогрессом загрузки и проверкой SHA-256;
-- пользовательские темы и редактор с живым предпросмотром, собственными цветами
-  и маскотом, импортом/экспортом JSON; четыре встроенных пресета;
-- QR-импорт профилей с камеры Android или изображения на Windows;
-- экспорт одиночного профиля в виде proxy share-link;
-- массовый ping серверов подписки, различение одноимённых профилей;
-- улучшения палитр состояний, сохранения подписок и оптимизация части
-  стеклянного интерфейса Android.
+- built-in OrexRay updates from GitHub Releases (Android and Windows) with a
+  changelog, download progress and SHA-256 verification;
+- custom themes and an editor with live preview, own colors and mascot,
+  JSON import/export; four built-in presets;
+- QR import of profiles from the Android camera or from an image on Windows;
+- export of a single profile as a proxy share link;
+- mass ping of subscription servers, distinguishing same-named profiles;
+- state palette improvements, subscription persistence fixes and
+  optimization of part of the Android glass interface.
 
-Подробный список изменений **относительно последнего опубликованного релиза** —
+The detailed list of changes **relative to the last published release** —
 [CHANGELOG.md](CHANGELOG.md#07013--2026-10-22).
 
-Обновления подписок и обновления самого приложения независимы. Подписки
-по-прежнему проверяются при запуске/возвращении в приложение с учётом
-интервала, без постоянного фонового polling.
+Subscription updates and updates of the app itself are independent.
+Subscriptions are still checked on launch/return to the app respecting the
+interval, without permanent background polling.
 
 ### Xray Core pins
 
-Android сейчас закреплён на AndroidLibXrayLite/Xray **26.6.27**. Windows bundle
-пока закреплён на **26.4.13**. Более новый upstream не поднимается автоматически:
-обновление core должно отдельно обновлять checksum и проходить config/smoke
-проверки на обеих платформах. Это важнее, чем следовать latest/pre-release только
-ради номера версии.
+Android is currently pinned to AndroidLibXrayLite/Xray **26.6.27**. The
+Windows bundle is still pinned to **26.4.13**. A newer upstream is not picked
+up automatically: a core update must separately update the checksum and pass
+config/smoke checks on both platforms. This is more important than following
+latest/pre-release just for the version number.
 
-Legacy-параметр `allowInsecure` больше не считается поддерживаемой возможностью:
-современный Xray удалил его. Старые данные могут оставаться читаемыми для
-миграции, но новые конфигурации не должны полагаться на отключение TLS-проверки.
+The legacy `allowInsecure` parameter is no longer considered a supported
+capability: modern Xray removed it. Old data may remain readable for
+migration, but new configurations must not rely on disabling TLS
+verification.
 
-## 14. Лицензия
-
-OrexRay распространяется по лицензии [MIT](LICENSE): исходный код можно
-использовать, изменять и распространять, в том числе коммерчески, при
-сохранении уведомления об авторских правах и текста лицензии. Программное
-обеспечение предоставляется «как есть», без гарантий.
+</details>

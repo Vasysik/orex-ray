@@ -15,6 +15,13 @@ dist\debug\<version>\OrexRay-<version>-debug.apk
 Это настоящий Flutter debug APK с package id `ru.orex.ray.debug`; release
 `ru.orex.ray` можно держать установленным одновременно.
 
+Для проверки смены ярлыка по теме используйте profile APK: он использует те же
+ярлыки, что и release. Текущий Flutter CLI при `flutter run` ищет обычную
+launcher Activity. Соберите profile APK, запустите его с ярлыка или через
+`adb shell am start -n ru.orex.ray.profile/ru.orex.ray.MainActivity`, затем
+подключите отладчик через `flutter attach`. Обычный `flutter run` использует
+постоянный ярлык OrexRay Debug.
+
 ## Автоматическая подготовка телефона и сбор логов
 
 Самый удобный сценарий:
@@ -73,3 +80,28 @@ release `ru.orex.ray`: debug/JIT/служебные хуки заметно ис
 
 Перед отправкой архива проверь его на приватные URL, UUID/ключи профилей и другие
 чувствительные данные.
+
+## Сравнение энергопотребления
+
+Для серии A/B отведи одинаковое время трём сценариям: VPN выключен,
+VPN подключён без трафика, VPN подключён под одинаковой нагрузкой.
+Используй Profile или release, одинаковую сеть и состояние экрана.
+Для idle-сценариев оставляй экран погашенным. Чтобы сравнивать остаток заряда,
+запускай ADB по Wi-Fi и отключай зарядку на весь интервал.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tool\collect_orexray_android_logs.ps1 `
+  -Area battery-measure -Package ru.orex.ray.profile -BatteryScenario vpn-idle -DurationSeconds 900
+```
+
+Для других прогонов меняй `-BatteryScenario` на `vpn-off` или `vpn-load`.
+Без `-DurationSeconds` замер заканчивается по Enter. Режим сохраняет локальный
+JSON со снимками батареи, CPU приложения и VPN-процесса и накопленных partial
+wake locks на границах интервала. Он не очищает logcat или статистику батареи,
+не записывает имена wake locks, конфиги, адреса и трафик.
+
+Разница в заряде в µAh относится ко всему телефону. При подключённой зарядке
+на любом из снимков или отсутствии счётчика это поле пустое. CPU показывает
+недавнее окно Android около каждого снимка, а не среднее за весь прогон.
+Дельта wake locks доступна для замеров без зарядки, когда Android вернул
+счётчик на обеих границах в пределах одного окна статистики.

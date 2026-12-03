@@ -6,7 +6,9 @@ import '../../core/apps/app_routing_controller.dart';
 import '../../shared/theme/glass.dart';
 import '../../shared/theme/orex_theme.dart';
 import '../../shared/theme/orex_palette.dart';
+import '../../shared/widgets/orex_radio_group.dart';
 import '../../shared/widgets/settings_section.dart';
+import '../../shared/l10n/orex_l10n.dart';
 
 class AppsScreen extends StatefulWidget {
   const AppsScreen({super.key, required this.controller});
@@ -29,10 +31,13 @@ class _AppsScreenState extends State<AppsScreen> {
         if (!widget.controller.supported) return const _UnsupportedAppsScreen();
 
         final query = _query.trim().toLowerCase();
+        final selectedPackages = widget.controller.selectedPackages;
         final apps = widget.controller.apps.where((app) {
-          if (!widget.controller.showSystemApps && app.isSystem) return false;
-          if (_selectedOnly &&
-              !widget.controller.selectedPackages.contains(app.packageName)) {
+          final selected = selectedPackages.contains(app.packageName);
+          if (_selectedOnly && !selected) return false;
+          if (!widget.controller.showSystemApps &&
+              app.isSystemComponent &&
+              !selected) {
             return false;
           }
           if (query.isEmpty) return true;
@@ -46,18 +51,18 @@ class _AppsScreenState extends State<AppsScreen> {
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
               sliver: SliverList(
                 delegate: SliverChildListDelegate([
-                  const SettingsPageHeader(
-                    title: 'Приложения',
+                  SettingsPageHeader(
+                    title: 'Apps'.tr,
                     subtitle:
-                        'Split tunneling: исключения или только выбранные приложения',
+                        'Split tunneling: exclusions or selected apps only'.tr,
                     icon: Icons.apps_rounded,
                   ),
                   const SizedBox(height: 22),
                   SettingsSection(
-                    title: 'Режим',
-                    subtitle: 'Применяется при следующем запуске Android VPN.',
+                    title: 'Mode'.tr,
+                    subtitle: 'Applies on the next Android VPN start.'.tr,
                     children: [
-                      RadioGroup<AppRoutingMode>(
+                      OrexRadioGroup<AppRoutingMode>(
                         groupValue: widget.controller.mode,
                         onChanged: (mode) {
                           if (mode != null) {
@@ -85,60 +90,37 @@ class _AppsScreenState extends State<AppsScreen> {
                   GlassPanel(
                     borderRadius: 20,
                     padding: const EdgeInsets.all(12),
-                    child: Column(
-                      children: [
-                        TextField(
-                          decoration: InputDecoration(
-                            prefixIcon: const Icon(Icons.search_rounded),
-                            hintText: 'Поиск приложения или пакета',
-                            suffixIcon: IconButton(
-                              tooltip: 'Обновить список',
-                              onPressed: widget.controller.loading
-                                  ? null
-                                  : () => unawaited(
-                                        widget.controller.loadApps(force: true),
-                                      ),
-                              icon: widget.controller.loading
-                                  ? const SizedBox.square(
-                                      dimension: 18,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
-                                    )
-                                  : const Icon(Icons.refresh_rounded),
-                            ),
+                    child: AppListFilters(
+                      search: TextField(
+                        decoration: InputDecoration(
+                          prefixIcon: const Icon(Icons.search_rounded),
+                          hintText: 'Search for an app or package'.tr,
+                          suffixIcon: IconButton(
+                            tooltip: 'Refresh the list'.tr,
+                            onPressed: widget.controller.loading
+                                ? null
+                                : () => unawaited(
+                                      widget.controller.loadApps(force: true),
+                                    ),
+                            icon: widget.controller.loading
+                                ? const SizedBox.square(
+                                    dimension: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.refresh_rounded),
                           ),
-                          onChanged: (value) => setState(() => _query = value),
                         ),
-                        const SizedBox(height: 10),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            FilterChip(
-                              selected: widget.controller.showSystemApps,
-                              avatar: const Icon(
-                                Icons.settings_suggest_rounded,
-                                size: 18,
-                              ),
-                              label: const Text('Системные'),
-                              onSelected: (value) => unawaited(
-                                widget.controller.setShowSystemApps(value),
-                              ),
-                            ),
-                            FilterChip(
-                              selected: _selectedOnly,
-                              avatar: const Icon(
-                                Icons.check_circle_outline_rounded,
-                                size: 18,
-                              ),
-                              label: const Text('Только выбранные'),
-                              onSelected: (value) =>
-                                  setState(() => _selectedOnly = value),
-                            ),
-                          ],
-                        ),
-                      ],
+                        onChanged: (value) => setState(() => _query = value),
+                      ),
+                      showSystemApps: widget.controller.showSystemApps,
+                      selectedOnly: _selectedOnly,
+                      onShowSystemApps: (value) => unawaited(
+                        widget.controller.setShowSystemApps(value),
+                      ),
+                      onSelectedOnly: (value) =>
+                          setState(() => _selectedOnly = value),
                     ),
                   ),
                   if (widget.controller.error != null) ...[
@@ -153,8 +135,7 @@ class _AppsScreenState extends State<AppsScreen> {
                   ],
                   const SizedBox(height: 12),
                   Text(
-                    '${widget.controller.selectedPackages.length} выбрано · '
-                    '${apps.length} показано · ${widget.controller.apps.length} всего',
+                    '{} selected · {} shown · {} total'.trf([widget.controller.selectedPackages.length, apps.length, widget.controller.apps.length]),
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                   const SizedBox(height: 8),
@@ -167,13 +148,13 @@ class _AppsScreenState extends State<AppsScreen> {
                 child: Center(child: CircularProgressIndicator()),
               )
             else if (apps.isEmpty)
-              const SliverPadding(
+              SliverPadding(
                 padding: EdgeInsets.fromLTRB(20, 0, 20, 20),
                 sliver: SliverToBoxAdapter(
                   child: GlassPanel(
                     borderRadius: 20,
                     padding: EdgeInsets.all(24),
-                    child: Center(child: Text('Приложения не найдены')),
+                    child: Center(child: Text('No apps found'.tr)),
                   ),
                 ),
               )
@@ -208,11 +189,13 @@ class _AppsScreenState extends State<AppsScreen> {
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
-                                if (app.isSystem)
+                                if (app.isSystemComponent)
                                   Padding(
-                                    padding: const EdgeInsets.only(left: 8),
+                                    padding: const EdgeInsetsDirectional.only(
+                                      start: 8,
+                                    ),
                                     child: Tooltip(
-                                      message: 'Системное приложение',
+                                      message: 'System component'.tr,
                                       child: Icon(
                                         Icons.settings_rounded,
                                         size: 16,
@@ -241,6 +224,116 @@ class _AppsScreenState extends State<AppsScreen> {
         );
       },
     );
+  }
+}
+
+class AppListFilters extends StatelessWidget {
+  const AppListFilters({
+    super.key,
+    required this.showSystemApps,
+    required this.selectedOnly,
+    required this.onShowSystemApps,
+    required this.onSelectedOnly,
+    this.search,
+  });
+
+  final bool showSystemApps;
+  final bool selectedOnly;
+  final ValueChanged<bool> onShowSystemApps;
+  final ValueChanged<bool> onSelectedOnly;
+  final Widget? search;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = OrexPalette.of(context);
+    final surface = Color.alphaBlend(
+      palette.surface,
+      palette.background.withValues(alpha: 1),
+    );
+    Widget chip(String label, bool selected, ValueChanged<bool> onSelected) {
+      final background = selected
+          ? Color.alphaBlend(palette.accent.withValues(alpha: 0.18), surface)
+          : surface;
+      return FilterChip(
+        label: Text(label, textAlign: TextAlign.center),
+        selected: selected,
+        onSelected: onSelected,
+        showCheckmark: false,
+        materialTapTargetSize: MaterialTapTargetSize.padded,
+        visualDensity: const VisualDensity(horizontal: -2),
+        padding: EdgeInsets.zero,
+        labelPadding: const EdgeInsets.symmetric(horizontal: 9),
+        color: WidgetStatePropertyAll(background),
+        surfaceTintColor: Colors.transparent,
+        side: WidgetStateBorderSide.resolveWith(
+          (states) => BorderSide(
+            color: selected ||
+                    states.contains(WidgetState.focused) ||
+                    states.contains(WidgetState.hovered)
+                ? palette.accent
+                : palette.border,
+          ),
+        ),
+        labelStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
+              color: _readableText(palette.text, background),
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            ),
+      );
+    }
+
+    final system =
+        chip('System components'.tr, showSystemApps, onShowSystemApps);
+    final selected = chip('Selected only'.tr, selectedOnly, onSelectedOnly);
+    Widget filters({required bool expand}) {
+      final fit = expand ? FlexFit.tight : FlexFit.loose;
+      return Row(
+        mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Flexible(flex: 6, fit: fit, child: system),
+          const SizedBox(width: 8),
+          Flexible(flex: 5, fit: fit, child: selected),
+        ],
+      );
+    }
+
+    final searchField = search;
+    if (searchField == null) return filters(expand: true);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        final inlineWidth = 560 + 300 * (scale - 1).clamp(0, double.infinity);
+        final inline = constraints.maxWidth >= inlineWidth;
+        return Flex(
+          direction: inline ? Axis.horizontal : Axis.vertical,
+          children: [
+            Flexible(
+              flex: inline ? 1 : 0,
+              fit: inline ? FlexFit.tight : FlexFit.loose,
+              child: searchField,
+            ),
+            SizedBox(width: inline ? 12 : 0, height: inline ? 0 : 10),
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: inline ? constraints.maxWidth * 0.55 : double.infinity,
+              ),
+              child: filters(expand: !inline),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  static Color _readableText(Color preferred, Color background) {
+    final luminance = background.computeLuminance();
+    final textLuminance =
+        Color.alphaBlend(preferred, background).computeLuminance();
+    final contrast = textLuminance > luminance
+        ? (textLuminance + 0.05) / (luminance + 0.05)
+        : (luminance + 0.05) / (textLuminance + 0.05);
+    if (contrast >= 4.5) return preferred;
+    return luminance > 0.179 ? Colors.black : Colors.white;
   }
 }
 
@@ -279,36 +372,36 @@ class _AppIconState extends State<_AppIcon> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return SizedBox(
       width: 44,
       height: 44,
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(13),
-      ),
-      child: ValueListenableBuilder<Uint8List?>(
-        valueListenable: _icon,
-        builder: (context, bytes, _) {
-          if (bytes == null) {
-            return Icon(Icons.android_rounded,
-              color: OrexPalette.of(context).accent,
-            );
-          }
-          return ClipRRect(
-            borderRadius: BorderRadius.circular(9),
-            child: Image.memory(
-              bytes,
-              fit: BoxFit.contain,
-              gaplessPlayback: true,
-              cacheWidth: 96,
-              cacheHeight: 96,
-              errorBuilder: (_, __, ___) => Icon(Icons.android_rounded,
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: ValueListenableBuilder<Uint8List?>(
+          valueListenable: _icon,
+          builder: (context, bytes, _) {
+            if (bytes == null) {
+              return Icon(
+                Icons.android_rounded,
                 color: OrexPalette.of(context).accent,
+              );
+            }
+            return ClipRRect(
+              borderRadius: BorderRadius.circular(9),
+              child: Image.memory(
+                bytes,
+                fit: BoxFit.contain,
+                gaplessPlayback: true,
+                cacheWidth: 96,
+                cacheHeight: 96,
+                errorBuilder: (_, __, ___) => Icon(
+                  Icons.android_rounded,
+                  color: OrexPalette.of(context).accent,
+                ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
@@ -321,10 +414,10 @@ class _UnsupportedAppsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListView(
       padding: const EdgeInsets.all(20),
-      children: const [
+      children: [
         SettingsPageHeader(
-          title: 'Приложения',
-          subtitle: 'Split tunneling по приложениям доступен на Android',
+          title: 'Apps'.tr,
+          subtitle: 'Per-app split tunneling is available on Android'.tr,
           icon: Icons.apps_rounded,
         ),
         SizedBox(height: 22),
@@ -332,8 +425,7 @@ class _UnsupportedAppsScreen extends StatelessWidget {
           borderRadius: 22,
           padding: EdgeInsets.all(24),
           child: Text(
-            'На Windows маршрутизация по процессам потребует отдельного '
-            'Windows-native backend. Сейчас эта страница управляет Android VPN.',
+            'On Windows, per-process routing will require a separate Windows-native backend. This page currently manages the Android VPN.'.tr,
           ),
         ),
       ],

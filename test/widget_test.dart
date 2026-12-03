@@ -18,6 +18,54 @@ import 'package:orex_ray/shared/widgets/squirrel_mascot.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets('route description stays on one line and keeps Home steady',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final profiles = await ProfilesController.load();
+    final settings = await ConnectionSettingsController.load(
+      operatingSystem: 'android',
+    );
+    final tunnel = TunnelController(
+      engine: const _TestTunnelEngine({
+        ConnectionMode.vpnTun,
+        ConnectionMode.localProxy,
+      }),
+      profiles: profiles,
+      settings: settings,
+    );
+    addTearDown(tunnel.dispose);
+    addTearDown(profiles.dispose);
+    addTearDown(settings.dispose);
+    await tester.binding.setSurfaceSize(const Size(340, 950));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MaterialApp(
+      theme: OrexTheme.dark,
+      home: HomeScreen(tunnel: tunnel),
+    ));
+    await tester.pumpAndSettle();
+
+    final belowSelector = find.text('Белочка пока без маршрута');
+    final before = tester.getTopLeft(belowSelector).dy;
+    await tester.tap(find.descendant(
+      of: find.byType(SegmentedButton<ConnectionMode>),
+      matching: find.text(ConnectionMode.localProxy.shortTitle),
+    ));
+    await tester.pumpAndSettle();
+    expect(tunnel.mode, ConnectionMode.localProxy);
+    expect(tester.getTopLeft(belowSelector).dy, before);
+    final description = ConnectionMode.localProxy.description;
+    final text = tester.widget<Text>(find.text(description));
+    expect(text.maxLines, 1);
+    expect(text.overflow, TextOverflow.ellipsis);
+    expect(
+      find.ancestor(
+        of: find.text(description),
+        matching: find.byTooltip(description),
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets(
     'home shows the empty state without filesystem or platform setup',
     (tester) async {
@@ -516,7 +564,8 @@ void main() {
 }
 
 class _TestTunnelEngine implements TunnelEngine {
-  const _TestTunnelEngine();
+  const _TestTunnelEngine(
+      [this.supportedModes = const {ConnectionMode.localProxy}]);
 
   @override
   TunnelSnapshot get current => const TunnelSnapshot(
@@ -528,7 +577,7 @@ class _TestTunnelEngine implements TunnelEngine {
   Stream<TunnelSnapshot> get snapshots => const Stream.empty();
 
   @override
-  Set<ConnectionMode> get supportedModes => const {ConnectionMode.localProxy};
+  final Set<ConnectionMode> supportedModes;
 
   @override
   Future<void> start(TunnelTarget profile, ConnectionMode mode) async {}

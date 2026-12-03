@@ -2,10 +2,10 @@
 #define MyAppPublisher "Orex"
 #define MyAppExeName "orex_ray.exe"
 #ifndef MyAppVersion
-  #error Pass /DMyAppVersion from pubspec.yaml as shown in docs\release-windows.md.
+  #error Run tool\build_release.ps1 to set MyAppVersion.
 #endif
 #ifndef MyAppVersionInfo
-  #error Pass /DMyAppVersionInfo derived from pubspec.yaml as shown in docs\release-windows.md.
+  #error Run tool\build_release.ps1 to set MyAppVersionInfo.
 #endif
 #define ReleaseDir "..\..\build\windows\x64\runner\Release"
 

@@ -18,6 +18,7 @@ import 'windows_system_proxy_controller.dart';
 import 'xray_core_manager.dart';
 import 'xray_stats_client.dart';
 import 'xray_watchdog.dart';
+import '../../shared/l10n/orex_l10n.dart';
 
 class WindowsXrayEngine implements
     TunnelEngine,
@@ -33,7 +34,9 @@ class WindowsXrayEngine implements
     XrayCoreManager? coreManager,
     XrayConfigBuilder? configBuilder,
     WindowsSystemProxyController? systemProxyController,
+    bool localProxyOnly = false,
   })  : _settings = settings,
+        _localProxyOnly = localProxyOnly,
         _activeStatsIntervalSeconds = settings.statsIntervalSeconds,
         _coreManager = coreManager ?? XrayCoreManager(appVersion: appVersion),
         _configBuilder = configBuilder ?? const XrayConfigBuilder(),
@@ -45,7 +48,8 @@ class WindowsXrayEngine implements
         ) {
     // If the app or PC stopped while OrexRay owned the Windows proxy setting,
     // restore the user's previous state as soon as the app starts again.
-    _proxyRecovery = _systemProxy.recoverIfNeeded();
+    _proxyRecovery =
+        _localProxyOnly ? Future<void>.value() : _systemProxy.recoverIfNeeded();
   }
 
   static const _minimalProxyBypass = '<local>;localhost;127.*';
@@ -71,6 +75,7 @@ class WindowsXrayEngine implements
   ];
 
   final ConnectionSettingsController _settings;
+  final bool _localProxyOnly;
   final XrayCoreManager _coreManager;
   final XrayConfigBuilder _configBuilder;
   final WindowsSystemProxyController _systemProxy;
@@ -80,6 +85,9 @@ class WindowsXrayEngine implements
   late final Future<void> _proxyRecovery;
   Future<void>? _systemProxyEnableFuture;
   Future<void>? _stopFuture;
+  Future<void>? _startFuture;
+  Future<XrayCoreInstall>? _coreInstallFuture;
+  Completer<void>? _startCancellation;
   Process? _process;
   Timer? _statsTimer;
   Timer? _durationTimer;
@@ -116,11 +124,13 @@ class WindowsXrayEngine implements
   Stream<TunnelSnapshot> get snapshots => _snapshots.stream;
 
   @override
-  Set<ConnectionMode> get supportedModes => const {
-        ConnectionMode.systemProxy,
-        ConnectionMode.vpnTun,
-        ConnectionMode.localProxy,
-      };
+  Set<ConnectionMode> get supportedModes => _localProxyOnly
+      ? const {ConnectionMode.localProxy}
+      : const {
+          ConnectionMode.systemProxy,
+          ConnectionMode.vpnTun,
+          ConnectionMode.localProxy,
+        };
 
   void _emit(TunnelSnapshot snapshot) {
     _current = snapshot;
@@ -154,6 +164,13 @@ class WindowsXrayEngine implements
 
   @override
   Future<void> start(TunnelTarget profile, ConnectionMode mode) async {
+    if (_disposed ||
+        _startFuture != null ||
+        _stopFuture != null ||
+        _current.isBusy ||
+        _current.isConnected) {
+      return;
+    }
     _desiredTarget = profile;
     _desiredMode = mode;
     _restartBudget.reset();
@@ -165,8 +182,27 @@ class WindowsXrayEngine implements
     TunnelTarget profile,
     ConnectionMode mode, {
     bool recovery = false,
+  }) {
+    final pending = _startFuture;
+    if (pending != null) return pending;
+    late final Future<void> future;
+    future = _runStart(profile, mode, recovery: recovery).whenComplete(() {
+      if (_startFuture == future) {
+        _startFuture = null;
+        _startCancellation = null;
+      }
+    });
+    _startFuture = future;
+    return future;
+  }
+
+  Future<void> _runStart(
+    TunnelTarget profile,
+    ConnectionMode mode, {
+    required bool recovery,
   }) async {
     if (_disposed ||
+        _stopFuture != null ||
         _process != null ||
         (!recovery && (_current.isBusy || _current.isConnected))) {
       return;
@@ -176,12 +212,14 @@ class WindowsXrayEngine implements
         TunnelStatus.error,
         mode: mode,
         profile: profile,
-        error: 'Этот режим не поддерживается в Windows.',
+        error: 'This mode is not supported on Windows.'.tr,
       );
       return;
     }
 
     final operationId = ++_operationId;
+    final cancellation = Completer<void>();
+    _startCancellation = cancellation;
     Process? startedProcess;
     _stopping = false;
     if (recovery) {
@@ -201,7 +239,7 @@ class WindowsXrayEngine implements
       TunnelStatus.connecting,
       mode: mode,
       profile: profile,
-      message: 'Подготавливаем Xray Core…',
+      message: 'Preparing Xray Core…'.tr,
       stats: const TrafficStats(),
     );
     // Paint the connecting state before core verification/config generation.
@@ -211,19 +249,11 @@ class WindowsXrayEngine implements
       await _proxyRecovery;
       if (!_isCurrentOperation(operationId)) return;
 
-      final install = await _coreManager.ensureInstalled(
-        onProgress: (progress) {
-          if (!_isCurrentOperation(operationId)) return;
-          _status(
-            TunnelStatus.connecting,
-            mode: mode,
-            profile: profile,
-            message: 'Скачиваем Xray Core · ${(progress * 100).round()}%',
-            stats: const TrafficStats(),
-          );
-        },
-      );
-      if (!_isCurrentOperation(operationId)) return;
+      final install = await Future.any<XrayCoreInstall?>([
+        _ensureCoreInstalled(),
+        cancellation.future.then((_) => null),
+      ]);
+      if (install == null || !_isCurrentOperation(operationId)) return;
       _managedExecutablePath = install.executable.path;
       _appendAppLog('Xray Core ${XrayCoreManager.version} verified.');
 
@@ -244,11 +274,11 @@ class WindowsXrayEngine implements
       final outboundInterface = mode == ConnectionMode.vpnTun
           ? await _waitForOutboundInterface()
           : null;
+      if (!_isCurrentOperation(operationId)) return;
       _lastOutboundInterface = outboundInterface;
       if (mode == ConnectionMode.vpnTun && outboundInterface == null) {
         throw StateError(
-          'Не найден активный физический сетевой интерфейс с маршрутом в '
-          'интернет. Подключи Wi-Fi, Ethernet или мобильную точку и повтори.',
+          'No active physical network interface with an internet route found. Connect Wi-Fi, Ethernet or a mobile hotspot and try again.'.tr,
         );
       }
       if (outboundInterface != null) {
@@ -258,6 +288,7 @@ class WindowsXrayEngine implements
         install: install,
         elevated: elevated,
       );
+      if (!_isCurrentOperation(operationId)) return;
       _configFile = configFile;
       final config = switch (mode) {
         ConnectionMode.vpnTun => _configBuilder.buildWindowsTun(
@@ -303,9 +334,9 @@ class WindowsXrayEngine implements
         TunnelStatus.connecting,
         mode: mode,
         profile: profile,
-        message: 'Проверяем конфигурацию…',
+        message: 'Checking the configuration…'.tr,
       );
-      await _validateConfig(install, configFile, assetDirectory);
+      await _validateConfig(install, configFile, assetDirectory, operationId);
       if (!_isCurrentOperation(operationId)) return;
       _appendAppLog('Xray configuration validation passed.');
 
@@ -346,43 +377,19 @@ class WindowsXrayEngine implements
         return;
       }
 
-      final earlyExit = await Future.any<int?>([
-        startedProcess.exitCode.then<int?>((value) => value),
-        Future<int?>.delayed(const Duration(milliseconds: 900), () => null),
-      ]);
-      if (!_isCurrentOperation(operationId)) {
+      final ready = await _waitForCoreListener(
+        startedProcess,
+        statsApiPort,
+        operationId,
+        processLogs,
+      );
+      if (!ready || !_isCurrentOperation(operationId)) {
         await _terminateProcessTree(startedProcess, install.executable.path);
         if (_process == startedProcess) _process = null;
         return;
       }
-      if (earlyExit != null) {
-        if (_process == startedProcess) _process = null;
-        throw StateError(
-          _bestError(
-            'Xray завершился с кодом $earlyExit',
-            logs: processLogs,
-          ),
-        );
-      }
-
       if (mode == ConnectionMode.vpnTun) {
-        try {
-          final routeStatus = await WindowsNetworkController.tunRouteStatus();
-          _lastTunRouteSummary = 'advisory · ${routeStatus.summary}';
-          _appendAppLog(
-            'TUN route observation (advisory): ${routeStatus.summary}.',
-          );
-          if (!routeStatus.fullyCaptured) {
-            _appendAppLog(
-              'Windows best-route API does not identify OrexRay as the best '
-              'public route. Continuing because this API is not a reliable '
-              'health check for Xray TUN traffic.',
-            );
-          }
-        } catch (error) {
-          _lastTunRouteSummary = 'advisory check unavailable';
-          _appendAppLog('TUN route observation failed: $error');
-        }
+        unawaited(_observeTunRoute(operationId));
       } else {
         _lastTunRouteSummary = 'not applicable';
       }
@@ -392,7 +399,7 @@ class WindowsXrayEngine implements
           TunnelStatus.connecting,
           mode: mode,
           profile: profile,
-          message: 'Включаем системный прокси Windows…',
+          message: 'Enabling the Windows system proxy…'.tr,
         );
         final enableFuture = _systemProxy
             .enable(
@@ -460,6 +467,7 @@ class WindowsXrayEngine implements
         );
         if (_process == process) _process = null;
       }
+      if (canceled || !_isCurrentOperation(operationId)) return;
       _statsTimer?.cancel();
       _durationTimer?.cancel();
       await _closeStatsClient();
@@ -468,7 +476,7 @@ class WindowsXrayEngine implements
       }
       _resetRuntimeState();
 
-      if (!canceled && !_disposed) {
+      if (_isCurrentOperation(operationId)) {
         _lastError = _friendlyError(error, mode);
         _appendAppLog('Connection start failed: $_lastError');
         _status(
@@ -493,13 +501,16 @@ class WindowsXrayEngine implements
     if (_process != process || _stopping || _disposed || _snapshots.isClosed) {
       return;
     }
+    final operationId = _operationId;
     _process = null;
     _lastExitCode = code;
     _appendAppLog('Xray PID ${process.pid} exited unexpectedly with code $code.');
     _statsTimer?.cancel();
     _durationTimer?.cancel();
     await _closeStatsClient();
+    if (!_isCurrentOperation(operationId)) return;
     if (_activeMode == ConnectionMode.systemProxy) await _restoreSystemProxy();
+    if (!_isCurrentOperation(operationId)) return;
     _resetRuntimeState();
 
     final decision = XrayExitClassifier.classify(
@@ -532,11 +543,16 @@ class WindowsXrayEngine implements
         TunnelStatus.connecting,
         mode: mode,
         profile: profile,
-        message: 'Xray перезапускается после сбоя…',
+        message: 'Xray is restarting after a failure…'.tr,
         stats: const TrafficStats(),
       );
       await Future<void>.delayed(delay);
-      if (_disposed || _stopping || _desiredTarget?.id != profile.id) return;
+      if (!_isCurrentOperation(operationId) ||
+          _stopping ||
+          _desiredTarget?.id != profile.id ||
+          _desiredMode != mode) {
+        return;
+      }
       await _startInternal(profile, mode, recovery: true);
       return;
     }
@@ -550,8 +566,7 @@ class WindowsXrayEngine implements
       mode: mode,
       profile: profile,
       error: budgetExhausted
-          ? '$detail\nWatchdog остановлен: не больше '
-              '${_restartBudget.maxRestarts} перезапусков за минуту.'
+          ? '$detail\n${'Watchdog stopped: no more than {} restarts per minute.'.trf([_restartBudget.maxRestarts])}'
           : detail,
       stats: const TrafficStats(),
     );
@@ -581,6 +596,7 @@ class WindowsXrayEngine implements
     ConnectionMode mode,
     TunnelRecoveryReason reason,
   ) async {
+    final previousOperation = _operationId;
     _appendAppLog('Recovery event received: ${reason.name}.');
 
     if (reason == TunnelRecoveryReason.networkChanged) {
@@ -597,6 +613,7 @@ class WindowsXrayEngine implements
         previousInterface: _lastOutboundInterface,
         waitForChange: true,
       );
+      if (!_isCurrentOperation(previousOperation)) return;
       if (candidate == null) {
         _appendAppLog(
           'Network event deferred: no usable physical interface is ready yet.',
@@ -617,12 +634,13 @@ class WindowsXrayEngine implements
       _appendAppLog('System resumed; rebuilding the active connection once.');
     }
 
-    ++_operationId;
-    await _stopInternal();
-    if (_disposed || _desiredTarget?.id != target.id || _desiredMode != mode) {
+    final operationId = ++_operationId;
+    await _stopCurrentOperation();
+    if (!_isCurrentOperation(operationId) ||
+        _desiredTarget?.id != target.id ||
+        _desiredMode != mode) {
       return;
     }
-    await Future<void>.delayed(const Duration(milliseconds: 900));
     await _startInternal(target, mode, recovery: true);
   }
 
@@ -630,19 +648,40 @@ class WindowsXrayEngine implements
   Future<void> reinstallCore({
     void Function(double progress)? onProgress,
   }) async {
-    if (_process != null || _current.isBusy || _current.isConnected) {
-      throw StateError('Сначала отключи активное соединение.');
+    if (_process != null ||
+        _coreInstallFuture != null ||
+        _current.isBusy ||
+        _current.isConnected) {
+      throw StateError('Disconnect the active connection first.'.tr);
     }
     final protectedInstall = await WindowsElevationController.isProtectedInstall();
     if (protectedInstall && !await WindowsElevationController.isElevated()) {
       throw StateError(
-        'Для записи в Program Files нужны права администратора.',
+        'Writing to Program Files requires administrator rights.'.tr,
       );
     }
     _appendAppLog('Xray Core reinstall requested.');
     await _coreManager.reinstall(onProgress: onProgress);
     _appendAppLog('Xray Core ${XrayCoreManager.version} reinstalled and verified.');
     _lastError = null;
+  }
+
+  Future<XrayCoreInstall> _ensureCoreInstalled() {
+    final pending = _coreInstallFuture;
+    if (pending != null) return pending;
+    final future = _coreManager.ensureInstalled(onProgress: (progress) {
+      if (_disposed || _stopping || _current.status != TunnelStatus.connecting) {
+        return;
+      }
+      _status(
+        TunnelStatus.connecting,
+        mode: _current.mode,
+        message: 'Downloading Xray Core · {}%'.trf([(progress * 100).round()]),
+        stats: const TrafficStats(),
+      );
+    }).whenComplete(() => _coreInstallFuture = null);
+    _coreInstallFuture = future;
+    return future;
   }
 
   @override
@@ -691,6 +730,7 @@ class WindowsXrayEngine implements
     XrayCoreInstall install,
     File configFile,
     Directory assetDirectory,
+    int operationId,
   ) async {
     final process = await Process.start(
       install.executable.path,
@@ -701,6 +741,10 @@ class WindowsXrayEngine implements
         'XRAY_LOCATION_ASSET': assetDirectory.path,
       },
     );
+    if (!_isCurrentOperation(operationId)) {
+      await _terminateProcessTree(process, install.executable.path);
+      return;
+    }
     _process = process;
 
     try {
@@ -715,7 +759,7 @@ class WindowsXrayEngine implements
 
       int exitCode;
       if (attachError == null) {
-        exitCode = await process.exitCode;
+        exitCode = await process.exitCode.timeout(const Duration(seconds: 10));
       } else {
         // `run -test` can finish before the platform channel manages to open
         // its PID. In that harmless race, trust the completed validation. A
@@ -732,10 +776,12 @@ class WindowsXrayEngine implements
         exitCode = earlyExit;
       }
 
-      final output = '${await stderr}\n${await stdout}'.trim();
+      final streams = await Future.wait([stderr, stdout])
+          .timeout(const Duration(seconds: 2));
+      final output = streams.join('\n').trim();
       if (exitCode != 0) {
         throw FormatException(
-          output.isEmpty ? 'Xray отклонил конфигурацию.' : output,
+          output.isEmpty ? 'Xray rejected the configuration.'.tr : output,
         );
       }
     } catch (_) {
@@ -743,6 +789,59 @@ class WindowsXrayEngine implements
       rethrow;
     } finally {
       if (_process == process) _process = null;
+    }
+  }
+
+  Future<bool> _waitForCoreListener(
+    Process process,
+    int port,
+    int operationId,
+    List<String> processLogs,
+  ) async {
+    int? exitCode;
+    unawaited(process.exitCode.then<void>((code) {
+      exitCode = code;
+    }));
+    final elapsed = Stopwatch()..start();
+    while (_isCurrentOperation(operationId)) {
+      final code = exitCode;
+      if (code != null) {
+        throw StateError(_bestError(
+          'Xray exited with code {}'.trf([code]),
+          logs: processLogs,
+        ));
+      }
+      if (elapsed.elapsed >= const Duration(seconds: 6)) {
+        throw StateError(_bestError(
+          'Timed out waiting for Xray to start.'.tr,
+          logs: processLogs,
+        ));
+      }
+      try {
+        final socket = await Socket.connect(
+          InternetAddress.loopbackIPv4,
+          port,
+          timeout: const Duration(milliseconds: 150),
+        );
+        socket.destroy();
+        if (exitCode == null) return _isCurrentOperation(operationId);
+      } on SocketException {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+    }
+    return false;
+  }
+
+  Future<void> _observeTunRoute(int operationId) async {
+    try {
+      final routeStatus = await WindowsNetworkController.tunRouteStatus();
+      if (!_isCurrentOperation(operationId)) return;
+      _lastTunRouteSummary = 'advisory · ${routeStatus.summary}';
+      _appendAppLog('TUN route observation (advisory): ${routeStatus.summary}.');
+    } catch (error) {
+      if (!_isCurrentOperation(operationId)) return;
+      _lastTunRouteSummary = 'advisory check unavailable';
+      _appendAppLog('TUN route observation failed: $error');
     }
   }
 
@@ -757,11 +856,11 @@ class WindowsXrayEngine implements
 
     process.stdout
         .transform(utf8.decoder)
-        .transform(const LineSplitter())
+        .transform(LineSplitter())
         .listen(capture);
     process.stderr
         .transform(utf8.decoder)
-        .transform(const LineSplitter())
+        .transform(LineSplitter())
         .listen(capture);
   }
 
@@ -811,11 +910,10 @@ class WindowsXrayEngine implements
         (normalized.contains('access is denied') ||
             normalized.contains('access denied') ||
             normalized.contains('permission'))) {
-      return 'Для режима VPN Windows нужны права администратора. '
-          'Системный и локальный прокси работают без них.';
+      return 'Windows VPN mode requires administrator rights. System and local proxy work without them.'.tr;
     }
     if (text.contains('SocketException') || text.contains('HttpException')) {
-      return 'Не удалось скачать Xray Core. Проверь интернет и попробуй снова.\n$text';
+      return '${'Failed to download Xray Core. Check your internet connection and try again.'.tr}\n$text';
     }
     return text;
   }
@@ -1054,6 +1152,14 @@ class WindowsXrayEngine implements
     _desiredMode = null;
     _restartBudget.reset();
     ++_operationId;
+    return _stopCurrentOperation();
+  }
+
+  Future<void> _stopCurrentOperation() {
+    final cancellation = _startCancellation;
+    if (cancellation != null && !cancellation.isCompleted) {
+      cancellation.complete();
+    }
     final pending = _stopFuture;
     if (pending != null) return pending;
 
@@ -1082,7 +1188,7 @@ class WindowsXrayEngine implements
       _status(
         TunnelStatus.disconnecting,
         mode: mode,
-        message: 'Останавливаем OrexRay…',
+        message: 'Stopping OrexRay…'.tr,
       );
     }
     _statsTimer?.cancel();
@@ -1119,9 +1225,7 @@ class WindowsXrayEngine implements
             TunnelStatus.error,
             mode: mode,
             profile: _current.profile,
-            error: 'Не удалось остановить Xray. Заверши OrexRay через трей '
-                'или Диспетчер задач — системная привязка процесса остановит '
-                'Xray вместе с приложением.',
+            error: 'Failed to stop Xray. Quit OrexRay via the tray or Task Manager — the system process binding will stop Xray together with the app.'.tr,
             stats: const TrafficStats(),
           );
           return;
@@ -1129,6 +1233,7 @@ class WindowsXrayEngine implements
         if (_process == process) _process = null;
       }
 
+      await _startFuture;
       _resetRuntimeState();
       _status(
         TunnelStatus.disconnected,
@@ -1215,14 +1320,14 @@ class WindowsXrayEngine implements
   }
 
   String _startingMessage(ConnectionMode mode) => switch (mode) {
-        ConnectionMode.vpnTun => 'Создаём VPN-интерфейс…',
-        ConnectionMode.systemProxy => 'Запускаем локальный прокси…',
-        ConnectionMode.localProxy => 'Запускаем локальный прокси…',
+        ConnectionMode.vpnTun => 'Creating the VPN interface…'.tr,
+        ConnectionMode.systemProxy => 'Starting the local proxy…'.tr,
+        ConnectionMode.localProxy => 'Starting the local proxy…'.tr,
       };
 
   String _connectedMessage(ConnectionMode mode) => switch (mode) {
-        ConnectionMode.vpnTun => 'VPN активен',
-        ConnectionMode.systemProxy => 'Системный прокси активен',
+        ConnectionMode.vpnTun => 'VPN is active'.tr,
+        ConnectionMode.systemProxy => 'System proxy is active'.tr,
         ConnectionMode.localProxy =>
           'SOCKS5 :${_settings.socksPort} · HTTP :${_settings.httpPort}',
       };

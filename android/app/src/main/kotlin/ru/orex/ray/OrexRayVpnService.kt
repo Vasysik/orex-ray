@@ -5,11 +5,14 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.VpnService
 import android.os.Build
@@ -19,6 +22,7 @@ import android.os.ParcelFileDescriptor
 import android.os.ResultReceiver
 import android.os.SystemClock
 import android.util.Log
+import androidx.core.content.ContextCompat
 import go.Seq
 import libv2ray.CoreCallbackHandler
 import libv2ray.CoreController
@@ -120,8 +124,18 @@ class OrexRayVpnService : VpnService(), CoreCallbackHandler {
 
     private val worker = Executors.newSingleThreadScheduledExecutor()
     private val pingWorker = Executors.newSingleThreadScheduledExecutor()
-    private val notificationLargeIcon by lazy {
-        BitmapFactory.decodeResource(resources, R.mipmap.ic_launcher)
+    @Volatile
+    private var notificationThemeIcon = OrexRayThemeIcon.CLASSIC
+    private val notificationIcons = mutableMapOf<OrexRayThemeIcon, Bitmap>()
+    private val themeIconReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            worker.execute {
+                notificationThemeIcon = OrexRayThemeIcon.load(this@OrexRayVpnService)
+                if (!stopping && coreController?.isRunning == true) {
+                    updateRunningNotification(force = true)
+                }
+            }
+        }
     }
     private val secureStore by lazy {
         AndroidSecureStore(applicationContext, AndroidSecureStore.VPN_PREFS_NAME)
@@ -182,13 +196,41 @@ class OrexRayVpnService : VpnService(), CoreCallbackHandler {
 
     override fun onCreate() {
         super.onCreate()
+        ContextCompat.registerReceiver(
+            this,
+            themeIconReceiver,
+            IntentFilter(OrexRayThemeIcon.ACTION_CHANGED),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        notificationThemeIcon = OrexRayThemeIcon.load(this)
         activeService = this
         createNotificationChannel()
         debugInfo("Core service created")
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val commandIntent = intent ?: restoreRestartIntent() ?: run {
+        val restoredIntent = if (intent == null) restoreRestartIntent() else null
+        val commandIntent = intent ?: restoredIntent ?: run {
+            stopSelf()
+            return Service.START_NOT_STICKY
+        }
+        if (restoredIntent != null && vpnConsentMissing(restoredIntent)) {
+            // A sticky restart after the VPN consent was revoked (reinstall,
+            // settings reset) can never rebuild the tunnel: establish()
+            // returns null. Drop the restart state and ask the UI to request
+            // consent instead of surfacing a misleading interface error.
+            Log.w(TAG, "Sticky restart without VPN consent; dropping restart state")
+            restartServiceOnKill = false
+            clearRestartState()
+            OrexRayTunnelEvents.emitTransient(
+                this,
+                OrexRayTunnelEvents.event(
+                    status = "disconnected",
+                    mode = restoredIntent.getStringExtra(EXTRA_MODE) ?: MODE_VPN,
+                    targetId = restoredIntent.getStringExtra(EXTRA_TARGET_ID),
+                    message = "Confirm the system VPN permission",
+                ),
+            )
             stopSelf()
             return Service.START_NOT_STICKY
         }
@@ -549,6 +591,7 @@ class OrexRayVpnService : VpnService(), CoreCallbackHandler {
     }
 
     override fun onDestroy() {
+        unregisterReceiver(themeIconReceiver)
         statsTask?.cancel(true)
         watchdogTask?.cancel(true)
         pingTask?.cancel(true)
@@ -585,7 +628,7 @@ class OrexRayVpnService : VpnService(), CoreCallbackHandler {
                         status = "connecting",
                         mode = mode,
                         targetId = targetId,
-                        message = "Восстанавливаем VPN после перезапуска процесса…",
+                        message = "Restoring VPN after the process restarted…",
                     ),
                 ),
             )
@@ -664,9 +707,9 @@ class OrexRayVpnService : VpnService(), CoreCallbackHandler {
                 mode = activeMode,
                 targetId = activeTargetId,
                 message = if (activeMode == MODE_VPN) {
-                    "OrexRay VPN работает"
+                    "OrexRay VPN is running"
                 } else {
-                    "Локальный прокси работает"
+                    "The local proxy is running"
                 },
                 downloadBytes = downloadBytes,
                 uploadBytes = uploadBytes,
@@ -733,16 +776,16 @@ class OrexRayVpnService : VpnService(), CoreCallbackHandler {
             lastStatsSampleElapsedMs = SystemClock.elapsedRealtime()
 
             val tunFd = if (mode == MODE_VPN) {
-                emitConnecting("Создаём Android VPN…", mode)
+                emitConnecting("Creating the Android VPN interface…", mode)
                 vpnInterface = buildVpnInterface()
                     ?: error("Android не смог создать VPN-интерфейс")
                 vpnInterface!!.fd
             } else {
-                emitConnecting("Запускаем локальный SOCKS/HTTP прокси…", mode)
+                emitConnecting("Starting the local SOCKS/HTTP proxy…", mode)
                 0
             }
 
-            emitConnecting("Запускаем Xray Core…", mode)
+            emitConnecting("Starting Xray Core…", mode)
             debugInfo("Starting Xray mode=$mode tunFd=$tunFd")
             controller.startLoop(config, tunFd)
             if (!controller.isRunning) {
@@ -844,6 +887,11 @@ class OrexRayVpnService : VpnService(), CoreCallbackHandler {
 
     private fun restoreRestartIntent(): Intent? =
         OrexRayStartIntentStore.loadRestart(this)
+
+    private fun vpnConsentMissing(intent: Intent): Boolean {
+        val mode = intent.getStringExtra(EXTRA_MODE) ?: MODE_VPN
+        return mode == MODE_VPN && VpnService.prepare(this) != null
+    }
 
     private fun updateRestartMetadata() {
         OrexRayStartIntentStore.updateRestartMetadata(
@@ -1064,9 +1112,9 @@ class OrexRayVpnService : VpnService(), CoreCallbackHandler {
                 mode = activeMode,
                 targetId = activeTargetId,
                 message = if (activeMode == MODE_VPN) {
-                    "OrexRay VPN работает"
+                    "OrexRay VPN is running"
                 } else {
-                    "Локальный прокси работает"
+                    "The local proxy is running"
                 },
                 downloadBytes = downloadBytes,
                 uploadBytes = uploadBytes,
@@ -1099,9 +1147,9 @@ class OrexRayVpnService : VpnService(), CoreCallbackHandler {
                 mode = activeMode,
                 targetId = activeTargetId,
                 message = if (activeMode == MODE_VPN) {
-                    "Останавливаем VPN…"
+                    "Stopping VPN…"
                 } else {
-                    "Останавливаем локальный прокси…"
+                    "Stopping the local proxy…"
                 },
                 downloadBytes = downloadBytes,
                 uploadBytes = uploadBytes,
@@ -1340,6 +1388,7 @@ class OrexRayVpnService : VpnService(), CoreCallbackHandler {
 
     private fun updateNotification(text: String, force: Boolean) {
         val fingerprint = listOf(
+            notificationThemeIcon.name,
             activeTargetName,
             activeMode,
             activeLocalProxyInVpn.toString(),
@@ -1364,6 +1413,12 @@ class OrexRayVpnService : VpnService(), CoreCallbackHandler {
     }
 
     private fun buildNotification(text: String): Notification {
+        val themeIcon = notificationThemeIcon
+        val largeIcon = synchronized(notificationIcons) {
+            notificationIcons.getOrPut(themeIcon) {
+                BitmapFactory.decodeResource(resources, themeIcon.resource)
+            }
+        }
         val openAppIntent = Intent(this, MainActivity::class.java)
         val openPendingIntent = PendingIntent.getActivity(
             this,
@@ -1389,7 +1444,7 @@ class OrexRayVpnService : VpnService(), CoreCallbackHandler {
 
         return builder
             .setSmallIcon(R.drawable.orexray_icon)
-            .setLargeIcon(notificationLargeIcon)
+            .setLargeIcon(largeIcon)
             .setContentTitle("OrexRay · $activeTargetName")
             .setContentText(text)
             .setSubText(

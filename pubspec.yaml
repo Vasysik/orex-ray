@@ -1,7 +1,6 @@
 name: orex_ray
 description: "OrexRay — тёплый Xray-клиент для Android и Windows."
 publish_to: "none"
-version: 0.7.0+13
 
 environment:
   sdk: ">=3.5.0 <4.0.0"
@@ -10,6 +9,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
   archive: ^3.6.1
   crypto: ^3.0.6
   country_flags: ^4.1.2
@@ -17,6 +18,7 @@ dependencies:
   flutter_markdown_plus: ^1.0.12
   grpc: 4.1.0
   image: 4.3.0
+  intl: ^0.20.2
   mobile_scanner: ^7.4.2
   path: ^1.9.1
   path_provider: ^2.1.5

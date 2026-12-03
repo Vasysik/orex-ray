@@ -1,4 +1,5 @@
 import 'dart:collection';
+import '../../shared/l10n/orex_l10n.dart';
 
 enum XrayExitKind {
   configuration,
@@ -36,10 +37,10 @@ class XrayExitClassifier {
       'failed to parse',
       'syntax error',
     ])) {
-      return const XrayExitDecision(
+      return XrayExitDecision(
         kind: XrayExitKind.configuration,
         canRestart: false,
-        message: 'Xray отклонил конфигурацию. Автоперезапуск остановлен.',
+        message: 'Xray rejected the configuration. Auto-restart stopped.'.tr,
       );
     }
     if (_containsAny(text, const [
@@ -55,8 +56,8 @@ class XrayExitClassifier {
         kind: XrayExitKind.portConflict,
         canRestart: false,
         message: port == null
-            ? 'Xray не смог занять локальный порт. Проверь настройки портов.'
-            : 'Локальный порт $port уже занят. Измени порт или закрой другой процесс.',
+            ? 'Xray could not bind the local port. Check the port settings.'.tr
+            : 'Local port {} is already in use. Change the port or close the other process.'.trf([port]),
       );
     }
     if (_containsAny(text, const [
@@ -65,10 +66,10 @@ class XrayExitClassifier {
       'permission denied',
       'operation requires elevation',
     ])) {
-      return const XrayExitDecision(
+      return XrayExitDecision(
         kind: XrayExitKind.permission,
         canRestart: false,
-        message: 'Xray остановлен из-за недостаточных прав доступа.',
+        message: 'Xray was stopped due to insufficient permissions.'.tr,
       );
     }
     if (_containsAny(text, const [
@@ -79,18 +80,18 @@ class XrayExitClassifier {
       'temporary failure',
       'timeout',
     ])) {
-      return const XrayExitDecision(
+      return XrayExitDecision(
         kind: XrayExitKind.transient,
         canRestart: true,
-        message: 'Сеть временно недоступна. OrexRay восстановит подключение.',
+        message: 'The network is temporarily unavailable. OrexRay will restore the connection.'.tr,
       );
     }
     return XrayExitDecision(
       kind: XrayExitKind.crash,
       canRestart: exitCode != 0,
       message: exitCode == 0
-          ? 'Xray завершился без ошибки.'
-          : 'Xray неожиданно завершился с кодом $exitCode.',
+          ? 'Xray exited without an error.'.tr
+          : 'Xray exited unexpectedly with code {}.'.trf([exitCode]),
     );
   }
 

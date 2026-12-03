@@ -34,10 +34,21 @@ jobs:
         run: flutter pub get
       - name: Analyze
         run: flutter analyze --no-pub
+      - name: Check built-in preset manifest
+        run: dart run tool/check_preset_manifest.dart
       - name: Test
         run: flutter test --no-pub
+      - name: Read build version
+        shell: pwsh
+        run: |
+          . ./tool/release_version.ps1
+          $version = Get-OrexRayVersion
+          "OREX_VERSION_NAME=$($version.VersionName)" >> $env:GITHUB_ENV
+          "OREX_BUILD_NUMBER=$($version.BuildNumber)" >> $env:GITHUB_ENV
+          "OREX_BUILD_REVISION=$(Get-OrexRayBuildRevision)" >> $env:GITHUB_ENV
       - name: Windows release build
-        run: flutter build windows --release --no-pub
+        shell: pwsh
+        run: flutter build windows --release --no-pub "--build-name=$env:OREX_VERSION_NAME" "--build-number=$env:OREX_BUILD_NUMBER" "--dart-define=OREXRAY_BUILD_REVISION=$env:OREX_BUILD_REVISION"
       # Temporary key only for CI compilation. Never publish these APKs.
       - name: Android release build with ephemeral signing
         shell: pwsh
@@ -50,5 +61,5 @@ jobs:
           $env:OREX_ANDROID_STORE_PASSWORD = $password
           $env:OREX_ANDROID_KEY_PASSWORD = $password
           $env:OREX_ANDROID_KEY_ALIAS = 'ci'
-          flutter build apk --release --split-per-abi --no-pub
+          flutter build apk --release --split-per-abi --no-pub "--build-name=$env:OREX_VERSION_NAME" "--build-number=$env:OREX_BUILD_NUMBER" "--dart-define=OREXRAY_BUILD_REVISION=$env:OREX_BUILD_REVISION"
           if ($LASTEXITCODE -ne 0) { throw 'Android release compilation failed' }

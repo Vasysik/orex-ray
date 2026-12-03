@@ -1,6 +1,12 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data' show ByteData, BytesBuilder, Endian;
+import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import '../../core/settings/connection_settings_controller.dart';
 import '../../core/tunnel/tunnel_engine.dart';
@@ -46,6 +52,9 @@ class WindowsLifecycleController {
   TunnelRecoveryReason? _pendingRecoveryReason;
   DateTime? _networkCooldownUntil;
   bool? _lastStartupEnabled;
+  String _windowMascotPath = '';
+  bool _launcherIconEnabled = false;
+  int _windowIconRequest = 0;
 
   Future<void> initialize() async {
     if (_initialized) return;
@@ -54,6 +63,7 @@ class WindowsLifecycleController {
     _settings.addListener(_onSettingsChanged);
     _tunnel.addListener(_onTunnelChanged);
     _theme?.addListener(_onThemeChanged);
+    unawaited(_syncWindowIcon());
     await _syncCloseBehavior();
     await _syncStartupRegistration();
     await _queueTrayStatus();
@@ -91,6 +101,99 @@ class WindowsLifecycleController {
 
   void _onThemeChanged() {
     unawaited(_queueTrayStatus());
+    unawaited(_syncWindowIcon());
+  }
+
+  Future<void> _syncWindowIcon() async {
+    final path = _theme?.selectedTheme?.mascotPath ?? '';
+    final launcherEnabled = _theme?.launcherIconFollowsTheme ?? false;
+    if (path == _windowMascotPath && launcherEnabled == _launcherIconEnabled) {
+      return;
+    }
+    final updateShortcuts = launcherEnabled || _launcherIconEnabled;
+    _launcherIconEnabled = launcherEnabled;
+    _windowMascotPath = path;
+    final request = ++_windowIconRequest;
+    Map<String, Object>? icon;
+    String? shortcutIconPath;
+    if (path.isNotEmpty) {
+      try {
+        final file = File(path);
+        final bytes = await file
+            .openRead(0, ThemeController.maxMascotBytes + 1)
+            .fold(BytesBuilder(copy: false),
+                (buffer, chunk) => buffer..add(chunk));
+        if (bytes.length > ThemeController.maxMascotBytes) {
+          throw const FormatException('Window mascot exceeds size limit');
+        }
+        final buffer = await ui.ImmutableBuffer.fromUint8List(
+          bytes.takeBytes(),
+        );
+        final codec = await ui.instantiateImageCodecWithSize(
+          buffer,
+          getTargetSize: (width, height) => width >= height
+              ? ui.TargetImageSize(width: width.clamp(1, 64).toInt())
+              : ui.TargetImageSize(height: height.clamp(1, 64).toInt()),
+        );
+        try {
+          final image = (await codec.getNextFrame()).image;
+          try {
+            final data =
+                await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+            if (data != null) {
+              icon = {
+                'width': image.width,
+                'height': image.height,
+                'rgba': data.buffer
+                    .asUint8List(data.offsetInBytes, data.lengthInBytes),
+              };
+            }
+            if (launcherEnabled) {
+              shortcutIconPath = await _saveShortcutIcon(path, image);
+            }
+          } finally {
+            image.dispose();
+          }
+        } finally {
+          codec.dispose();
+        }
+      } on Exception catch (error) {
+        debugPrint(
+            'Could not decode Windows window icon: ${error.runtimeType}');
+      }
+    }
+    if (!_initialized || request != _windowIconRequest) return;
+    try {
+      await _channel.invokeMethod<void>('setWindowIcon', icon);
+      if (updateShortcuts && _initialized && request == _windowIconRequest) {
+        await _channel.invokeMethod<void>('setShortcutIcon', shortcutIconPath);
+      }
+    } on PlatformException catch (error) {
+      debugPrint('Could not update Windows window icon: ${error.code}');
+    }
+  }
+
+  Future<String?> _saveShortcutIcon(String mascotPath, ui.Image image) async {
+    final support = await getApplicationSupportDirectory();
+    final file = File(p.join(support.path, '${p.basename(mascotPath)}.ico'));
+    if (await file.exists()) return file.path;
+    final png = await image.toByteData(format: ui.ImageByteFormat.png);
+    if (png == null) return null;
+    // One PNG image in an ICONDIR with a single ICONDIRENTRY.
+    final header = ByteData(22)
+      ..setUint16(2, 1, Endian.little)
+      ..setUint16(4, 1, Endian.little)
+      ..setUint8(6, image.width)
+      ..setUint8(7, image.height)
+      ..setUint16(10, 1, Endian.little)
+      ..setUint16(12, 32, Endian.little)
+      ..setUint32(14, png.lengthInBytes, Endian.little)
+      ..setUint32(18, 22, Endian.little);
+    final bytes = BytesBuilder(copy: false)
+      ..add(header.buffer.asUint8List())
+      ..add(png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes));
+    await file.writeAsBytes(bytes.takeBytes(), flush: true);
+    return file.path;
   }
 
   Future<void> _queueTrayStatus() {
@@ -241,6 +344,7 @@ class WindowsLifecycleController {
     _tunnel.removeListener(_onTunnelChanged);
     _theme?.removeListener(_onThemeChanged);
     _channel.setMethodCallHandler(null);
+    _windowIconRequest++;
     _initialized = false;
   }
 }

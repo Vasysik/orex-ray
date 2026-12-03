@@ -1,11 +1,15 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
-  [ValidateSet('general', 'vpn-switch', 'vpn-cancel', 'battery')]
+  [ValidateSet('general', 'vpn-switch', 'vpn-cancel', 'battery', 'battery-measure')]
   [string]$Area = 'general',
 
   [string]$Package,
   [string]$OutputRoot = '.\orexray-test-logs',
   [string]$Serial,
+  [ValidateSet('vpn-off', 'vpn-idle', 'vpn-load')]
+  [string]$BatteryScenario,
+  [ValidateRange(1, 7200)]
+  [int]$DurationSeconds,
 
   # Build the real Flutter debug APK, install it and launch it before capture.
   [switch]$PrepareDebug,
@@ -20,19 +24,14 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 
-function Get-OrexRayRelease {
-  $VersionMatch = [regex]::Match(
-    (Get-Content (Join-Path $RepoRoot 'pubspec.yaml') -Raw),
-    '(?m)^version:\s*(\d+)\.(\d+)\.(\d+)\+(\d+)\s*$'
-  )
-  if (-not $VersionMatch.Success) {
-    throw 'pubspec.yaml must contain version: X.Y.Z+N'
+. (Join-Path $PSScriptRoot 'release_version.ps1')
+
+if ($Area -eq 'battery-measure') {
+  if (!$BatteryScenario -or $PrepareDebug -or $ResetBatteryStats -or $Bugreport) {
+    throw 'Для battery-measure укажи -BatteryScenario. Установка, сброс статистики и bugreport в этом режиме недоступны.'
   }
-  return '{0}.{1}.{2}+{3}' -f `
-    $VersionMatch.Groups[1].Value, `
-    $VersionMatch.Groups[2].Value, `
-    $VersionMatch.Groups[3].Value, `
-    $VersionMatch.Groups[4].Value
+} elseif ($BatteryScenario -or $DurationSeconds) {
+  throw '-BatteryScenario и -DurationSeconds используются только с -Area battery-measure.'
 }
 
 if ($PrepareDebug) {
@@ -91,7 +90,7 @@ function Get-PackageProcesses {
 }
 
 if ($PrepareDebug) {
-  $Release = Get-OrexRayRelease
+  $Release = (Get-OrexRayVersion).Label
   $DebugApk = Join-Path $RepoRoot "dist\debug\$Release\OrexRay-$Release-debug.apk"
   if (-not (Test-Path $DebugApk)) {
     throw "Debug APK not found after build: $DebugApk"
@@ -111,7 +110,7 @@ if ($PrepareDebug) {
 
 $PackageSelection = 'explicit'
 if (-not $Package) {
-  $Candidates = @('ru.orex.ray.debug', 'ru.orex.ray')
+  $Candidates = @('ru.orex.ray.debug', 'ru.orex.ray.profile', 'ru.orex.ray')
   $ActivityState = (& adb @AdbTarget shell dumpsys activity activities 2>&1) | Out-String
   $Foreground = @(
     $Candidates | Where-Object {
@@ -132,14 +131,14 @@ if (-not $Package) {
       $Package = $Running[0]
       $PackageSelection = 'running'
     } elseif ($Running.Count -gt 1) {
-      throw 'Одновременно запущены OrexRay Release и Debug. Передай -Package явно.'
+      throw 'Одновременно запущено несколько сборок OrexRay. Передай -Package явно.'
     } else {
       $Installed = @($Candidates | Where-Object { Test-PackageInstalled -Candidate $_ })
       if ($Installed.Count -eq 1) {
         $Package = $Installed[0]
         $PackageSelection = 'installed'
       } elseif ($Installed.Count -gt 1) {
-        throw 'Установлены OrexRay Release и Debug, но ни один не активен. Запусти нужный или передай -Package.'
+        throw 'Установлено несколько сборок OrexRay, но ни одна не активна. Запусти нужную или передай -Package.'
       } else {
         throw 'OrexRay не найден на устройстве. Используй -PrepareDebug или передай -Package для другого applicationId.'
       }
@@ -151,8 +150,106 @@ if (-not (Test-PackageInstalled -Candidate $Package)) {
   throw "Пакет '$Package' не установлен на устройстве '$SelectedSerial'."
 }
 
-if ($Area -eq 'battery' -and $Package.EndsWith('.debug')) {
-  Write-Warning 'Debug build заметно искажает расход батареи. Для цифр по энергоэффективности лучше запусти release ru.orex.ray и повтори -Area battery.'
+if ($Area -in @('battery', 'battery-measure') -and $Package.EndsWith('.debug')) {
+  Write-Warning 'Debug build заметно искажает расход батареи. Для сравнения используй Profile или release.'
+}
+
+if ($Area -eq 'battery-measure') {
+  $PackagePattern = [regex]::Escape($Package)
+  $PackageRows = & adb @AdbTarget shell pm list packages -U $Package
+  $UidMatch = $PackageRows | Select-String "^package:${PackagePattern}\s+uid:(\d+)\s*$" | Select-Object -First 1
+  if (!$UidMatch) { throw "Не удалось определить UID пакета $Package." }
+  $AppUid = $UidMatch.Matches[0].Groups[1].Value
+
+  function Get-BatteryMeasurement {
+    $Battery = & adb @AdbTarget shell dumpsys battery
+    if ($LASTEXITCODE -ne 0) { throw 'Не удалось прочитать состояние батареи.' }
+    $Snapshot = [ordered]@{
+      CapturedAt = (Get-Date -Format o)
+      PowerSources = [ordered]@{}
+      BatteryLevelPercent = $null
+      BatteryTemperatureDeciC = $null
+      ChargeCounterMicroAh = $null
+      BatterystatsStartEpochMs = $null
+      PartialWakelockCumulativeMs = $null
+      RecentProcessCpuPercent = [ordered]@{}
+    }
+    foreach ($Line in $Battery) {
+      switch -Regex ($Line.Trim()) {
+        '^(AC|USB|Wireless|Dock) powered:\s*(true|false)$' {
+          $Snapshot.PowerSources[$Matches[1]] = $Matches[2] -eq 'true'
+        }
+        '^level:\s*(\d+)$' { $Snapshot.BatteryLevelPercent = [int]$Matches[1] }
+        '^temperature:\s*(-?\d+)$' { $Snapshot.BatteryTemperatureDeciC = [int]$Matches[1] }
+        '^Charge counter:\s*([1-9]\d*)$' { $Snapshot.ChargeCounterMicroAh = [long]$Matches[1] }
+      }
+    }
+
+    $Stats = & adb @AdbTarget shell dumpsys batterystats -c --charged $Package
+    if ($LASTEXITCODE -eq 0) {
+      foreach ($Line in $Stats) {
+        if ($Line -match '^\d+,0,l,bt,(?:\d+,){5}(\d+)(?:,|$)') {
+          $Snapshot.BatterystatsStartEpochMs = [long]$Matches[1]
+        } elseif ($Line -match "^\d+,${AppUid},l,wl,.*?,(\d+),p,\d+(?:,|$)") {
+          # Keep only numeric partial wakelock durations. Tags can contain private data.
+          $Snapshot.PartialWakelockCumulativeMs += [long]$Matches[1]
+        }
+      }
+    }
+    $Cpu = & adb @AdbTarget shell dumpsys cpuinfo
+    if ($LASTEXITCODE -eq 0) {
+      foreach ($Line in $Cpu) {
+        if ($Line -match "^\s*(\d+(?:\.\d+)?)%\s+\d+/(${PackagePattern}(?::vpn)?):") {
+          $Snapshot.RecentProcessCpuPercent[$Matches[2]] =
+            [double]::Parse($Matches[1], [Globalization.CultureInfo]::InvariantCulture)
+        }
+      }
+    }
+    return $Snapshot
+  }
+
+  $Version = @(& adb @AdbTarget shell dumpsys package $Package |
+    Select-String '^\s*(versionCode=(\d+)\b|versionName=([^\s]+))' |
+    ForEach-Object { $_.Matches[0].Value.Trim() } | Select-Object -First 2)
+  $Before = Get-BatteryMeasurement
+  $Timer = [Diagnostics.Stopwatch]::StartNew()
+  if ($DurationSeconds) {
+    Start-Sleep -Seconds $DurationSeconds
+  } else {
+    [void](Read-Host "Замер $BatteryScenario начат. Нажми Enter после сценария")
+  }
+  $Timer.Stop()
+  $After = Get-BatteryMeasurement
+  $Unplugged = $Before.PowerSources.Count -gt 0 -and $After.PowerSources.Count -gt 0 -and
+    ($Before.PowerSources.Values -notcontains $true) -and ($After.PowerSources.Values -notcontains $true)
+  $ChargeDelta = $null
+  if ($Unplugged -and $null -ne $Before.ChargeCounterMicroAh -and
+      $null -ne $After.ChargeCounterMicroAh) {
+    $ChargeDelta = $Before.ChargeCounterMicroAh - $After.ChargeCounterMicroAh
+  }
+  $WakeDelta = $null
+  if ($Unplugged -and $Before.BatterystatsStartEpochMs -gt 0 -and
+      $Before.BatterystatsStartEpochMs -eq $After.BatterystatsStartEpochMs -and
+      $null -ne $Before.PartialWakelockCumulativeMs -and
+      $null -ne $After.PartialWakelockCumulativeMs -and
+      $After.PartialWakelockCumulativeMs -ge $Before.PartialWakelockCumulativeMs) {
+    $WakeDelta = $After.PartialWakelockCumulativeMs - $Before.PartialWakelockCumulativeMs
+  }
+  New-Item -ItemType Directory -Force -Path $OutputRoot | Out-Null
+  $ReportPath = Join-Path $OutputRoot "orexray-battery-$BatteryScenario-$(Get-Date -Format 'yyyyMMdd-HHmmss-fff').json"
+  [ordered]@{
+    Scenario = $BatteryScenario
+    Package = $Package
+    Version = $Version
+    DurationSeconds = [Math]::Round($Timer.Elapsed.TotalSeconds, 2)
+    UnpluggedAtBothSnapshots = $Unplugged
+    DeviceChargeDecreaseMicroAh = $ChargeDelta
+    PartialWakelockDeltaMs = $WakeDelta
+    Before = $Before
+    After = $After
+  } | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $ReportPath -Encoding utf8
+  Write-Host "Отчёт: $ReportPath"
+  return
 }
 
 function Invoke-AdbToFile {

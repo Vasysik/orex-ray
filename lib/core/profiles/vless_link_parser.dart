@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 
 import '../tunnel/tunnel_models.dart';
+import '../../shared/l10n/orex_l10n.dart';
 
 class VlessLinkFormatException implements Exception {
   const VlessLinkFormatException(this.message);
@@ -24,29 +25,29 @@ class VlessLinkParser {
 
   TunnelProfile parse(String input) {
     if (input.length > _maxLinkLength) {
-      throw const VlessLinkFormatException('VLESS-ссылка больше 64 КБ');
+      throw VlessLinkFormatException('VLESS link is larger than 64 KB'.tr);
     }
 
     final raw = input.trim();
     if (raw.isEmpty) {
-      throw const VlessLinkFormatException('Вставьте ссылку vless://');
+      throw VlessLinkFormatException('Paste a vless:// link'.tr);
     }
 
     final uri = Uri.tryParse(raw);
     if (uri == null || uri.scheme.toLowerCase() != 'vless') {
-      throw const VlessLinkFormatException('Ссылка должна начинаться с vless://');
+      throw VlessLinkFormatException('The link must start with vless://'.tr);
     }
     if (uri.userInfo.trim().isEmpty) {
-      throw const VlessLinkFormatException('В ссылке нет VLESS ID');
+      throw VlessLinkFormatException('The link has no VLESS ID'.tr);
     }
     if (uri.host.trim().isEmpty) {
-      throw const VlessLinkFormatException('В ссылке нет адреса сервера');
+      throw VlessLinkFormatException('The link has no server address'.tr);
     }
 
-    _requireMaxLength(uri.host, _maxAddressLength, 'Адрес сервера');
+    _requireMaxLength(uri.host, _maxAddressLength, 'Server address'.tr);
     for (final entry in uri.queryParameters.entries) {
-      _requireMaxLength(entry.key, 256, 'Имя параметра');
-      _requireMaxLength(entry.value, _maxFieldLength, 'Параметр ${entry.key}');
+      _requireMaxLength(entry.key, 256, 'Parameter name'.tr);
+      _requireMaxLength(entry.value, _maxFieldLength, 'Parameter {}'.trf([entry.key]));
     }
 
     final query = uri.queryParameters;
@@ -54,29 +55,29 @@ class VlessLinkParser {
     final transport = _normalizeTransport(query['type'] ?? 'tcp');
     final port = uri.hasPort ? uri.port : 443;
     if (port < 1 || port > 65535) {
-      throw const VlessLinkFormatException('Порт должен быть от 1 до 65535');
+      throw VlessLinkFormatException('The port must be between 1 and 65535'.tr);
     }
 
     final realityPassword = query['pbk'] ?? query['password'] ?? '';
     final serverName = query['sni'] ?? query['serverName'] ?? '';
 
     if (security == 'reality' && realityPassword.isEmpty) {
-      throw const VlessLinkFormatException(
-        'Для REALITY в ссылке нужен параметр pbk',
+      throw VlessLinkFormatException(
+        'REALITY in the link requires the pbk parameter'.tr,
       );
     }
     if (!{'none', 'tls', 'reality'}.contains(security)) {
-      throw VlessLinkFormatException('Пока не поддерживаем security=$security');
+      throw VlessLinkFormatException('security={} is not supported yet'.trf([security]));
     }
 
     final decodedUserId = _decode(uri.userInfo).trim();
     if (decodedUserId.isEmpty) {
-      throw const VlessLinkFormatException('В ссылке пустой VLESS ID');
+      throw VlessLinkFormatException('The link has an empty VLESS ID'.tr);
     }
     _requireMaxLength(decodedUserId, _maxFieldLength, 'VLESS ID');
 
     final decodedName = _decode(uri.fragment).trim();
-    _requireMaxLength(decodedName, _maxNameLength, 'Имя профиля');
+    _requireMaxLength(decodedName, _maxNameLength, 'Profile name'.tr);
     final name = decodedName.isEmpty ? uri.host : decodedName;
 
     final encryption = query['encryption']?.trim().isNotEmpty == true
@@ -149,7 +150,7 @@ class VlessLinkParser {
         'xhttp' || 'splithttp' => 'xhttp',
         'httpupgrade' => 'httpupgrade',
         final unsupported => throw VlessLinkFormatException(
-            'Пока не поддерживаем transport=$unsupported',
+            'transport={} is not supported yet'.trf([unsupported]),
           ),
       };
 
@@ -157,19 +158,19 @@ class VlessLinkParser {
     try {
       return Uri.decodeComponent(value);
     } on FormatException {
-      throw const VlessLinkFormatException('Ссылка содержит неверное кодирование');
+      throw VlessLinkFormatException('The link has invalid encoding'.tr);
     }
   }
 
   List<String> _splitCsv(String? value) {
-    if (value == null || value.trim().isEmpty) return const [];
+    if (value == null || value.trim().isEmpty) return [];
     final items = value
         .split(',')
         .map((item) => item.trim())
         .where((item) => item.isNotEmpty)
         .toList(growable: false);
     if (items.length > _maxAlpnItems) {
-      throw const VlessLinkFormatException('Слишком много ALPN-значений');
+      throw VlessLinkFormatException('Too many ALPN values'.tr);
     }
     return items;
   }
@@ -181,7 +182,7 @@ class VlessLinkParser {
 
   void _requireMaxLength(String value, int maxLength, String fieldName) {
     if (value.length > maxLength) {
-      throw VlessLinkFormatException('$fieldName слишком длинный');
+      throw VlessLinkFormatException('{} is too long'.trf([fieldName]));
     }
   }
 }

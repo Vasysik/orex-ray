@@ -1,20 +1,49 @@
 import 'package:package_info_plus/package_info_plus.dart';
+import '../shared/l10n/orex_l10n.dart';
 
 class OrexAppVersion {
   const OrexAppVersion({
     required this.version,
     required this.buildNumber,
+    this.buildRevision = const String.fromEnvironment('OREXRAY_BUILD_REVISION'),
   });
 
   static const fallback = OrexAppVersion(version: '0.0.0', buildNumber: '0');
 
   final String version;
   final String buildNumber;
+  final String buildRevision;
+
+  static final _revisionPattern = RegExp(r'^([0-9a-f]{40})(-dirty)?$');
+
+  String? get fullRevision =>
+      _revisionPattern.hasMatch(buildRevision) ? buildRevision : null;
+
+  String? get shortRevision {
+    final revision = fullRevision;
+    if (revision == null) return null;
+    return '${revision.substring(0, 7)}${revision.substring(40)}';
+  }
+
+  Uri? get commitUrl {
+    final revision = fullRevision;
+    if (revision == null) return null;
+    return Uri.https(
+      'github.com',
+      '/Vasysik/orex-ray/commit/${revision.substring(0, 40)}',
+    );
+  }
+
+  String get diagnosticLabel {
+    final revision = fullRevision;
+    return revision == null ? 'OrexRay $label' : 'OrexRay $label ($revision)';
+  }
 
   String get label => '$version+$buildNumber';
-  String get versionLine => 'Версия: $version';
-  String get buildLine => 'Сборка: $buildNumber';
-  String get settingsSubtitle => 'Версия $version · Сборка $buildNumber';
+  String get versionLine => 'Version: {}'.trf([version]);
+  String get buildLine => 'Build: {}'.trf([buildNumber]);
+  String get settingsSubtitle =>
+      'Version {} · Build {}'.trf([version, buildNumber]);
 
   /// Android split-per-ABI APKs can expose a platform `versionCode` like
   /// `2003` for logical build `3` (Flutter encodes ABI in the thousands and

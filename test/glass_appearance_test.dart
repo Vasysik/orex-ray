@@ -169,4 +169,30 @@ void main() {
     ));
     expect(find.byType(BackdropFilter), findsOneWidget);
   });
+
+  testWidgets('switching ambient blur keeps the page tree mounted',
+      (tester) async {
+    Future<void> pumpBackground({required bool preblurred}) {
+      return tester.pumpWidget(MaterialApp(
+        theme: OrexTheme.dark,
+        home: AmbientBackground(
+          preblurred: preblurred,
+          child: const Scaffold(body: Text('Page content')),
+        ),
+      ));
+    }
+
+    await pumpBackground(preblurred: true);
+    final page = find.byType(Scaffold);
+    final pageElement = tester.element(page);
+    expect(find.byType(ImageFiltered), findsOneWidget);
+
+    await pumpBackground(preblurred: false);
+    expect(find.byType(ImageFiltered), findsNothing);
+    expect(tester.element(page), same(pageElement));
+
+    await pumpBackground(preblurred: true);
+    expect(find.byType(ImageFiltered), findsOneWidget);
+    expect(tester.element(page), same(pageElement));
+  });
 }

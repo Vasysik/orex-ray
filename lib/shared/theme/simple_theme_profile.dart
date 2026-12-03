@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'orex_palette.dart';
+import '../../shared/l10n/orex_l10n.dart';
 
 /// One portable design: named colors, mascot, and three simple glass settings.
 /// The gradient direction and other decorative parameters are not editable.
@@ -11,6 +12,7 @@ class SimpleThemeProfile {
     required Map<String, Color> colors,
     this.mascotPath = '',
     this.builtin = false,
+    this.presetRevision,
     this.light = false,
     this.glassEnabled = true,
     this.glassOpacity = defaultGlassOpacity,
@@ -26,10 +28,16 @@ class SimpleThemeProfile {
   static const defaultGlassGlow = 0.0;
 
   static void validateGlass(double opacity, double blur, double glow) {
-    if (!opacity.isFinite || opacity < 0.15 || opacity > 0.95 ||
-        !blur.isFinite || blur < 0 || blur > 36 ||
-        !glow.isFinite || glow < -0.85 || glow > 0.85) {
-      throw const FormatException('Некорректные параметры стекла');
+    if (!opacity.isFinite ||
+        opacity < 0.15 ||
+        opacity > 0.95 ||
+        !blur.isFinite ||
+        blur < 0 ||
+        blur > 36 ||
+        !glow.isFinite ||
+        glow < -0.85 ||
+        glow > 0.85) {
+      throw FormatException('Invalid glass parameters'.tr);
     }
   }
 
@@ -38,6 +46,7 @@ class SimpleThemeProfile {
   final Map<String, Color> colors;
   final String mascotPath;
   final bool builtin;
+  final String? presetRevision;
   final bool light;
   final bool glassEnabled;
   final double glassOpacity;
@@ -54,12 +63,14 @@ class SimpleThemeProfile {
     double? glassOpacity,
     double? glassBlur,
     double? glassGlow,
-  }) => SimpleThemeProfile(
+  }) =>
+      SimpleThemeProfile(
         id: id,
         name: name ?? this.name,
         colors: colors ?? this.colors,
         mascotPath: mascotPath ?? this.mascotPath,
         builtin: builtin ?? this.builtin,
+        presetRevision: presetRevision,
         light: light ?? this.light,
         glassEnabled: glassEnabled ?? this.glassEnabled,
         glassOpacity: glassOpacity ?? this.glassOpacity,
@@ -79,7 +90,7 @@ class SimpleThemeProfile {
       return (defaultGlassOpacity, defaultGlassBlur, defaultGlassGlow);
     }
     if (source is! Map) {
-      throw const FormatException('Некорректный блок glass');
+      throw FormatException('Invalid glass block'.tr);
     }
     double value(String name, double fallback) {
       final raw = source[name];
@@ -87,10 +98,11 @@ class SimpleThemeProfile {
         return fallback;
       }
       if (raw is! num) {
-        throw const FormatException('Параметр стекла должен быть числом');
+        throw FormatException('The glass parameter must be a number'.tr);
       }
       return raw.toDouble();
     }
+
     final opacity = value('opacity', defaultGlassOpacity);
     final blur = value('blur', defaultGlassBlur);
     final glow = value('glow', defaultGlassGlow);
@@ -103,10 +115,12 @@ class SimpleThemeProfile {
         'name': name,
         'colors': {
           for (final entry in colors.entries)
-            entry.key: '#${entry.value.toARGB32().toRadixString(16).padLeft(8, '0')}',
+            entry.key:
+                '#${entry.value.toARGB32().toRadixString(16).padLeft(8, '0')}',
         },
         'mascotPath': mascotPath,
         'builtin': builtin,
+        if (presetRevision != null) 'presetRevision': presetRevision,
         'light': light,
         'glass': glassJson,
       };
@@ -115,18 +129,23 @@ class SimpleThemeProfile {
     final id = json['id'];
     final name = json['name'];
     if (id is! String || id.isEmpty || name is! String || name.trim().isEmpty) {
-      throw const FormatException('Неверный идентификатор или имя темы');
+      throw FormatException('Invalid theme ID or name'.tr);
     }
     final (opacity, blur, glow) = parseGlass(json['glass']);
     return SimpleThemeProfile(
       id: id,
       name: name.trim(),
       colors: parseColors(json['colors']),
-      mascotPath: json['mascotPath'] is String ? json['mascotPath'] as String : '',
+      mascotPath:
+          json['mascotPath'] is String ? json['mascotPath'] as String : '',
       builtin: json['builtin'] == true,
+      presetRevision: json['presetRevision'] is String
+          ? json['presetRevision'] as String
+          : null,
       light: json['light'] == true,
       glassEnabled: (json['glass'] is Map)
-          ? (json['glass'] as Map)['enabled'] != false : true,
+          ? (json['glass'] as Map)['enabled'] != false
+          : true,
       glassOpacity: opacity,
       glassBlur: blur,
       glassGlow: glow,
@@ -135,20 +154,20 @@ class SimpleThemeProfile {
 
   static Map<String, Color> parseColors(Object? raw) {
     if (raw is! Map) {
-      throw const FormatException('Некорректные цвета темы');
+      throw FormatException('Invalid theme colors'.tr);
     }
     final parsed = <String, Color>{};
     for (final entry in raw.entries) {
       if (entry.key is! String || !OrexPalette.roles.containsKey(entry.key)) {
-        throw const FormatException('Неизвестная цветовая роль');
+        throw FormatException('Unknown color role'.tr);
       }
       final hex = entry.value;
       if (hex is! String) {
-        throw const FormatException('Цвет должен быть HEX');
+        throw FormatException('The color must be HEX'.tr);
       }
       var digits = hex.replaceFirst('#', '');
       if (!RegExp(r'^(?:[a-fA-F0-9]{6}|[a-fA-F0-9]{8})$').hasMatch(digits)) {
-        throw const FormatException('Недопустимый HEX-цвет');
+        throw FormatException('Invalid HEX color'.tr);
       }
       if (digits.length == 6) {
         digits = 'FF$digits';

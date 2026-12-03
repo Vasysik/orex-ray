@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orex_ray/core/app_version.dart';
 import 'package:orex_ray/core/apps/app_routing_controller.dart';
@@ -9,8 +10,11 @@ import 'package:orex_ray/core/profiles/profiles_controller.dart';
 import 'package:orex_ray/core/settings/connection_settings_controller.dart';
 import 'package:orex_ray/core/tunnel/tunnel_engine.dart';
 import 'package:orex_ray/core/tunnel/tunnel_models.dart';
+import 'package:orex_ray/core/update/orexray_updates.dart';
 import 'package:orex_ray/features/home/tunnel_controller.dart';
+import 'package:orex_ray/features/settings/more_screen.dart';
 import 'package:orex_ray/features/shell/app_shell.dart';
+import 'package:orex_ray/shared/theme/orex_palette.dart';
 import 'package:orex_ray/shared/theme/orex_theme.dart';
 import 'package:orex_ray/shared/theme/theme_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -29,6 +33,7 @@ void main() {
       );
       final theme = await ThemeController.load();
       final appRouting = await AppRoutingController.load();
+      final updates = await OrexRayUpdates.create(OrexAppVersion.fallback);
       final geoData = (await tester.runAsync(
         () => GeoDataController.load(directoryOverride: Directory.current),
       ))!;
@@ -44,6 +49,7 @@ void main() {
         theme.dispose();
         appRouting.dispose();
         geoData.dispose();
+        updates.dispose();
       });
 
       await tester.pumpWidget(
@@ -56,7 +62,12 @@ void main() {
             settings: settings,
             appRouting: appRouting,
             geoData: geoData,
-            appVersion: OrexAppVersion.fallback,
+            appVersion: const OrexAppVersion(
+              version: '0.7.1',
+              buildNumber: '14',
+              buildRevision: '0123456789abcdef0123456789abcdef01234567',
+            ),
+            updates: updates,
           ),
         ),
       );
@@ -70,8 +81,13 @@ void main() {
         findsNothing,
       );
 
-      await _tapMobileTab(tester, 'Профили');
+      final addProfile = find.widgetWithText(FilledButton, 'Добавить профиль');
+      await tester.ensureVisible(addProfile);
+      await tester.pumpAndSettle();
+      await tester.tap(addProfile);
+      await tester.pumpAndSettle();
       expect(_mobileNavigationBar(tester).selectedIndex, 1);
+      expect(find.text('Серверы, пинг и балансировщики Xray'), findsOneWidget);
 
       await tester.binding.handlePopRoute();
       await tester.pump();
@@ -88,6 +104,101 @@ void main() {
       expect(find.byType(AlertDialog), findsNothing);
       expect(_mobileNavigationBar(tester).selectedIndex, 2);
 
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(_mobileNavigationBar(tester).selectedIndex, 0);
+
+      await _tapMobileTab(tester, 'Подключение');
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      await tester.sendKeyEvent(
+        LogicalKeyboardKey.goBack,
+        physicalKey: PhysicalKeyboardKey.arrowLeft,
+      );
+      await tester.pump();
+      expect(_mobileNavigationBar(tester).selectedIndex, 0);
+
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      var exitCalls = 0;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'SystemNavigator.pop') exitCalls++;
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      await tester.sendKeyEvent(
+        LogicalKeyboardKey.goBack,
+        physicalKey: PhysicalKeyboardKey.arrowLeft,
+      );
+      expect(exitCalls, 1);
+
+      await _tapMobileTab(tester, 'Ещё');
+      final more = find.byType(MoreScreen);
+      for (final title in [
+        if (!Platform.isWindows) 'Приложения',
+        'Сеть',
+        'GeoData',
+        'Фоновая работа',
+        'Интерфейс',
+        'Диагностика',
+        'О приложении',
+      ]) {
+        final tile = find.descendant(of: more, matching: find.text(title));
+        await tester.ensureVisible(tile);
+        await tester.pumpAndSettle();
+        await tester.tap(tile);
+        await tester.pumpAndSettle();
+        expect(more.hitTestable(), findsNothing);
+
+        if (title == 'Диагностика') {
+          final dropdown = find.byType(DropdownButton<String>);
+          await tester.ensureVisible(dropdown);
+          final palette = OrexPalette.of(tester.element(dropdown));
+          final menu = tester.widget<DropdownButton<String>>(dropdown);
+          expect(menu.dropdownColor, palette.surface);
+          expect(menu.style?.color, palette.text);
+        }
+
+        if (title == 'О приложении') {
+          final version = tester.widget<ListTile>(
+            find.ancestor(
+              of: find.textContaining('0123456'),
+              matching: find.byType(ListTile),
+            ),
+          );
+          expect(version.subtitle, isA<Text>());
+          expect(version.isThreeLine, isNot(isTrue));
+          expect(version.trailing, isNull);
+          expect(version.onTap, isNotNull);
+
+          final toggle =
+              find.byKey(const ValueKey('orexray-automatic-update-offers'));
+          final manualTile =
+              find.byKey(const ValueKey('orexray-check-updates'));
+          await tester.ensureVisible(toggle);
+          expect(tester.getTopLeft(toggle).dy,
+              greaterThan(tester.getTopLeft(manualTile).dy));
+          final updateOffers = tester.widget<SwitchListTile>(toggle);
+          expect(updateOffers.secondary, isA<Icon>());
+          expect(updateOffers.subtitle, isA<Text>());
+          await tester.tap(toggle);
+          await tester.pump();
+          expect(updates.automaticOffersEnabled, isFalse);
+          final manual = tester.widget<ListTile>(
+            manualTile,
+          );
+          expect(manual.onTap, isNotNull);
+        }
+
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(more.hitTestable(), findsOneWidget);
+        expect(_mobileNavigationBar(tester).selectedIndex, 3);
+      }
       await tester.binding.handlePopRoute();
       await tester.pump();
       expect(_mobileNavigationBar(tester).selectedIndex, 0);
@@ -152,8 +263,11 @@ void main() {
       4,
     );
 
-    await tester.tap(profilesNav);
-    await tester.pump();
+    final addProfile = find.widgetWithText(FilledButton, 'Добавить профиль');
+    await tester.ensureVisible(addProfile);
+    await tester.pumpAndSettle();
+    await tester.tap(addProfile);
+    await tester.pumpAndSettle();
     expect(find.text('Серверы, пинг и балансировщики Xray'), findsOneWidget);
 
     await tester.binding.setSurfaceSize(const Size(660, 800));

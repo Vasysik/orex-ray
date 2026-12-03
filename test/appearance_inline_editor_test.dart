@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orex_ray/features/appearance/appearance_screen.dart';
@@ -10,6 +12,63 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('Windows shortcut setting uses the standard two-line switch row',
+      (tester) async {
+    if (!Platform.isWindows) return;
+    SharedPreferences.setMockInitialValues({});
+    final theme = await ThemeController.load();
+    addTearDown(theme.dispose);
+    await tester.binding.setSurfaceSize(const Size(960, 750));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MaterialApp(
+      theme: OrexTheme.dark,
+      home: Scaffold(body: AppearanceScreen(theme: theme)),
+    ));
+
+    final launcher = find.byKey(const ValueKey('appearance-launcher-icon'));
+    final glass = find.byKey(const ValueKey('appearance-glass-toggle'));
+    final toggle = tester.widget<SwitchListTile>(launcher);
+    expect(toggle.secondary, isA<Icon>());
+    expect(toggle.subtitle, isA<Text>());
+    expect(tester.getSize(launcher).height, tester.getSize(glass).height);
+  });
+
+  testWidgets('language menu uses the active theme surface and text colors',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final theme = await ThemeController.load();
+    addTearDown(theme.dispose);
+    const surface = Color(0xFF374654);
+    const text = Color(0xFFF9E7CD);
+    final colors = {'surface': surface, 'text': text};
+    for (final materialTheme in [
+      OrexTheme.dark,
+      OrexTheme.light,
+      OrexTheme.dark.copyWith(
+        extensions: [OrexPalette.resolve(Brightness.dark, colors)],
+      ),
+    ]) {
+      await tester.pumpWidget(MaterialApp(
+        theme: materialTheme,
+        home: Scaffold(body: AppearanceScreen(theme: theme)),
+      ));
+      final dropdown = find.descendant(
+        of: find.byKey(const ValueKey('appearance-language')),
+        matching: find.byType(DropdownButton<String>),
+      );
+      final palette = OrexPalette.of(tester.element(dropdown));
+      final menu = tester.widget<DropdownButton<String>>(dropdown);
+      expect(menu.dropdownColor, palette.surface);
+      expect(menu.style?.color, palette.text);
+      final luminances = [
+        menu.dropdownColor!.computeLuminance(),
+        menu.style!.color!.computeLuminance(),
+      ]..sort();
+      expect((luminances.last + 0.05) / (luminances.first + 0.05),
+          greaterThanOrEqualTo(4.5));
+    }
+  });
 
   testWidgets('creating and editing a theme stays inside Interface page',
       (tester) async {
@@ -26,6 +85,8 @@ void main() {
       240,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('theme-create')));
     await tester.tap(find.byKey(const ValueKey('theme-create')));
     await tester.pumpAndSettle();
 

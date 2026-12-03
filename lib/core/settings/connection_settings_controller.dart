@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../tunnel/tunnel_models.dart';
+import '../../shared/l10n/orex_l10n.dart';
 
 enum DnsPreset {
   system,
@@ -15,21 +16,21 @@ enum DnsPreset {
   String get storageValue => name;
 
   String get title => switch (this) {
-        DnsPreset.system => 'Системный DNS',
-        DnsPreset.automatic => 'DNS через VPN',
+        DnsPreset.system => 'System DNS'.tr,
+        DnsPreset.automatic => 'DNS over VPN'.tr,
         DnsPreset.cloudflare => 'Cloudflare',
         DnsPreset.google => 'Google',
-        DnsPreset.custom => 'Свой DNS',
+        DnsPreset.custom => 'Custom DNS'.tr,
       };
 
   String get description => switch (this) {
         DnsPreset.system =>
-          'Не задавать DNS в VPN и использовать DNS текущей сети',
+          'Do not set DNS in the VPN and use the current network\'s DNS'.tr,
         DnsPreset.automatic =>
-          'DNS приложений: 1.1.1.1 и 8.8.8.8 через туннель',
-        DnsPreset.cloudflare => '1.1.1.1 и 1.0.0.1',
-        DnsPreset.google => '8.8.8.8 и 8.8.4.4',
-        DnsPreset.custom => 'Адреса, заданные вручную',
+          'App DNS: 1.1.1.1 and 8.8.8.8 through the tunnel'.tr,
+        DnsPreset.cloudflare => '1.1.1.1 and 1.0.0.1'.tr,
+        DnsPreset.google => '8.8.8.8 and 8.8.4.4'.tr,
+        DnsPreset.custom => 'Manually set addresses'.tr,
       };
 
   static DnsPreset fromStorageValue(String? value) => switch (value) {
@@ -55,13 +56,13 @@ enum LatencyProbePreset {
   String get title => switch (this) {
         LatencyProbePreset.cloudflare => 'Cloudflare',
         LatencyProbePreset.google => 'Google',
-        LatencyProbePreset.custom => 'Свой URL',
+        LatencyProbePreset.custom => 'Custom URL'.tr,
       };
 
   String get description => switch (this) {
         LatencyProbePreset.cloudflare => cloudflareUrl,
         LatencyProbePreset.google => googleUrl,
-        LatencyProbePreset.custom => 'Публичный HTTP(S) адрес',
+        LatencyProbePreset.custom => 'Public HTTP(S) address'.tr,
       };
 
   static LatencyProbePreset fromStorageValue(String? value) => switch (value) {
@@ -211,14 +212,19 @@ class ConnectionSettingsController extends ChangeNotifier {
 
   static Future<ConnectionSettingsController> load({
     String? operatingSystem,
+    bool windowsLocalProxyOnly = false,
   }) async {
     final preferences = await SharedPreferences.getInstance();
     final platform = operatingSystem ?? Platform.operatingSystem;
-    final supportedModes = supportedModesFor(platform);
+    final supportedModes = windowsLocalProxyOnly
+        ? const {ConnectionMode.localProxy}
+        : supportedModesFor(platform);
     final stored = ConnectionMode.fromStorageValue(
       preferences.getString(_modeKey),
     );
-    final fallback = defaultModeFor(platform);
+    final fallback = windowsLocalProxyOnly
+        ? ConnectionMode.localProxy
+        : defaultModeFor(platform);
     final mode =
         stored != null && supportedModes.contains(stored) ? stored : fallback;
     final storedLatencyProbePreset = LatencyProbePreset.fromStorageValue(
@@ -237,9 +243,10 @@ class ConnectionSettingsController extends ChangeNotifier {
       preferences: preferences,
       supportedModes: supportedModes,
       mode: mode,
-      socksPort:
-          _validPort(preferences.getInt(_socksPortKey)) ?? defaultSocksPort,
-      httpPort: _validPort(preferences.getInt(_httpPortKey)) ?? defaultHttpPort,
+      socksPort: _validPort(preferences.getInt(_socksPortKey)) ??
+          (windowsLocalProxyOnly ? 21808 : defaultSocksPort),
+      httpPort: _validPort(preferences.getInt(_httpPortKey)) ??
+          (windowsLocalProxyOnly ? 21809 : defaultHttpPort),
       mtu: _validMtu(preferences.getInt(_mtuKey)) ?? defaultMtu,
       allowLan: preferences.getBool(_allowLanKey) ?? false,
       localProxyInVpn: preferences.getBool(_localProxyInVpnKey) ?? true,
@@ -347,11 +354,11 @@ class ConnectionSettingsController extends ChangeNotifier {
   Future<void> setSocksPort(int value) async {
     final port = _validPort(value);
     if (port == null) {
-      throw const FormatException('Порт должен быть от 1 до 65535');
+      throw FormatException('The port must be between 1 and 65535'.tr);
     }
     if (port == _httpPort) {
-      throw const FormatException(
-          'SOCKS и HTTP должны использовать разные порты');
+      throw FormatException(
+          'SOCKS and HTTP must use different ports'.tr);
     }
     if (_socksPort == port) return;
     _socksPort = port;
@@ -362,11 +369,11 @@ class ConnectionSettingsController extends ChangeNotifier {
   Future<void> setHttpPort(int value) async {
     final port = _validPort(value);
     if (port == null) {
-      throw const FormatException('Порт должен быть от 1 до 65535');
+      throw FormatException('The port must be between 1 and 65535'.tr);
     }
     if (port == _socksPort) {
-      throw const FormatException(
-          'SOCKS и HTTP должны использовать разные порты');
+      throw FormatException(
+          'SOCKS and HTTP must use different ports'.tr);
     }
     if (_httpPort == port) return;
     _httpPort = port;
@@ -377,7 +384,7 @@ class ConnectionSettingsController extends ChangeNotifier {
   Future<void> setMtu(int value) async {
     final mtu = _validMtu(value);
     if (mtu == null) {
-      throw const FormatException('MTU должен быть от 1280 до 9000');
+      throw FormatException('MTU must be between 1280 and 9000'.tr);
     }
     if (_mtu == mtu) return;
     _mtu = mtu;
@@ -432,7 +439,7 @@ class ConnectionSettingsController extends ChangeNotifier {
     final normalized = value.trim();
     final parsed = _parseDnsList(normalized);
     if (normalized.isNotEmpty && parsed.isEmpty) {
-      throw const FormatException('Укажи хотя бы один корректный DNS-адрес');
+      throw FormatException('Provide at least one valid DNS address'.tr);
     }
     if (_customDns == normalized) return;
     _customDns = normalized;
@@ -442,7 +449,7 @@ class ConnectionSettingsController extends ChangeNotifier {
 
   Future<void> setLatencyProbePreset(LatencyProbePreset value) async {
     if (value == LatencyProbePreset.custom && _customLatencyProbeUrl.isEmpty) {
-      throw const FormatException('Сначала укажи публичный HTTP(S) URL');
+      throw FormatException('Provide a public HTTP(S) URL first'.tr);
     }
     if (_latencyProbePreset == value) return;
     _latencyProbePreset = value;
@@ -455,8 +462,8 @@ class ConnectionSettingsController extends ChangeNotifier {
   Future<void> setCustomLatencyProbeUrl(String value) async {
     final normalized = _normalizePublicProbeUrl(value);
     if (normalized == null) {
-      throw const FormatException(
-        'URL проверки должен быть публичным HTTP(S) адресом',
+      throw FormatException(
+        'The check URL must be a public HTTP(S) address'.tr,
       );
     }
     if (_customLatencyProbeUrl == normalized &&
@@ -475,10 +482,10 @@ class ConnectionSettingsController extends ChangeNotifier {
 
   static String? validateLatencyProbeUrl(String value) {
     final normalized = value.trim();
-    if (normalized.isEmpty) return 'Укажи URL проверки';
-    if (normalized.length > 8192) return 'URL проверки слишком длинный';
+    if (normalized.isEmpty) return 'Provide the check URL'.tr;
+    if (normalized.length > 8192) return 'Check URL is too long'.tr;
     if (!_isSafePublicHttpUri(Uri.tryParse(normalized))) {
-      return 'Нужен публичный HTTP(S) URL без учётных данных';
+      return 'A public HTTP(S) URL without credentials is required'.tr;
     }
     return null;
   }
@@ -516,7 +523,7 @@ class ConnectionSettingsController extends ChangeNotifier {
         .toList(growable: false);
     if (invalid.isNotEmpty) {
       throw FormatException(
-        'Правило «${invalid.first}» должно начинаться с geoip: или geosite:',
+        'The rule "{}" must start with geoip: or geosite:'.trf([invalid.first]),
       );
     }
     assign(normalized);
@@ -527,8 +534,8 @@ class ConnectionSettingsController extends ChangeNotifier {
   Future<void> setStatsIntervalSeconds(int value) async {
     final normalized = _validStatsInterval(value);
     if (normalized == null) {
-      throw const FormatException(
-        'Интервал интерфейса должен быть 1, 2, 3, 5, 10, 15 или 30 секунд',
+      throw FormatException(
+        'The interface interval must be 1, 2, 3, 5, 10, 15 or 30 seconds'.tr,
       );
     }
     if (_statsIntervalSeconds == normalized) return;
@@ -540,8 +547,8 @@ class ConnectionSettingsController extends ChangeNotifier {
   Future<void> setNotificationStatsIntervalSeconds(int value) async {
     final normalized = _validNotificationStatsInterval(value);
     if (normalized == null) {
-      throw const FormatException(
-        'Интервал уведомления должен быть 5, 10, 15, 30 или 60 секунд',
+      throw FormatException(
+        'The notification interval must be 5, 10, 15, 30 or 60 seconds'.tr,
       );
     }
     if (_notificationStatsIntervalSeconds == normalized) return;
@@ -553,8 +560,8 @@ class ConnectionSettingsController extends ChangeNotifier {
   Future<void> setPingIntervalSeconds(int value) async {
     final normalized = _validPingInterval(value);
     if (normalized == null) {
-      throw const FormatException(
-        'Интервал пинга должен быть 15, 30, 60, 120 или 300 секунд',
+      throw FormatException(
+        'The ping interval must be 15, 30, 60, 120 or 300 seconds'.tr,
       );
     }
     if (_pingIntervalSeconds == normalized) return;
@@ -566,8 +573,8 @@ class ConnectionSettingsController extends ChangeNotifier {
   Future<void> setSubscriptionAutoUpdateHours(int value) async {
     final normalized = _validSubscriptionAutoUpdateHours(value);
     if (normalized == null) {
-      throw const FormatException(
-        'Автообновление подписок: 0, 1, 6, 12, 24 или 72 часа',
+      throw FormatException(
+        'Subscription auto-update: 0, 1, 6, 12, 24 or 72 hours'.tr,
       );
     }
     if (_subscriptionAutoUpdateHours == normalized) return;
@@ -579,8 +586,8 @@ class ConnectionSettingsController extends ChangeNotifier {
   Future<void> setSubscriptionMetadataRefreshMinutes(int value) async {
     final normalized = _validSubscriptionMetadataRefreshMinutes(value);
     if (normalized == null) {
-      throw const FormatException(
-        'Метаданные подписок: 0, 10, 30, 60, 360 или 720 минут',
+      throw FormatException(
+        'Subscription metadata: 0, 10, 30, 60, 360 or 720 minutes'.tr,
       );
     }
     if (_subscriptionMetadataRefreshMinutes == normalized) return;

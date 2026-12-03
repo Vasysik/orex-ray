@@ -8,7 +8,9 @@ import '../../shared/theme/orex_theme.dart';
 import '../../shared/theme/orex_palette.dart';
 import '../../shared/widgets/orex_edit_dialog.dart';
 import '../../shared/widgets/orex_notice.dart';
+import '../../shared/widgets/orex_dropdown.dart';
 import '../../shared/widgets/settings_section.dart';
+import '../../shared/l10n/orex_l10n.dart';
 
 class GeoDataScreen extends StatelessWidget {
   const GeoDataScreen({
@@ -27,15 +29,15 @@ class GeoDataScreen extends StatelessWidget {
       builder: (context, _) => ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          const SettingsPageHeader(
+          SettingsPageHeader(
             title: 'GeoData',
-            subtitle: 'GeoIP и GeoSite для настоящих правил маршрутизации Xray',
+            subtitle: 'GeoIP and GeoSite for real Xray routing rules'.tr,
             icon: Icons.travel_explore_rounded,
           ),
           const SizedBox(height: 22),
           SettingsSection(
-            title: 'Состояние',
-            subtitle: 'Можно обновить официальную сборку или подставить свои .dat-файлы.',
+            title: 'Status'.tr,
+            subtitle: 'You can update the official build or supply your own .dat files.'.tr,
             children: [
               for (var index = 0; index < controller.assets.length; index++) ...[
                 _AssetTile(
@@ -52,7 +54,7 @@ class GeoDataScreen extends StatelessWidget {
               const Divider(height: 1),
               ListTile(
                 leading: Icon(Icons.folder_open_rounded, color: OrexPalette.of(context).accent),
-                title: const Text('Каталог данных'),
+                title: Text('Data directory'.tr),
                 subtitle: Text(
                   controller.directoryPath,
                   maxLines: 2,
@@ -63,14 +65,14 @@ class GeoDataScreen extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           SettingsSection(
-            title: 'Маршрутизация по GeoData',
-            subtitle: 'Правила применяются сверху вниз при следующем подключении.',
+            title: 'Routing by GeoData'.tr,
+            subtitle: 'Rules apply top to bottom on the next connection.'.tr,
             children: [
               SwitchListTile(
                 secondary: Icon(Icons.alt_route_rounded, color: OrexPalette.of(context).accent),
-                title: const Text('Использовать GeoData в маршрутах'),
-                subtitle: const Text(
-                  'Включает правила geoip:… и geosite:… в Xray-конфиг',
+                title: Text('Use GeoData in routes'.tr),
+                subtitle: Text(
+                  'Adds geoip:… and geosite:… rules to the Xray config'.tr,
                 ),
                 value: settings.geoRoutingEnabled,
                 onChanged: settings.setGeoRoutingEnabled,
@@ -78,13 +80,13 @@ class GeoDataScreen extends StatelessWidget {
               const Divider(height: 1),
               _RuleTile(
                 icon: Icons.block_rounded,
-                title: 'Блокировать',
+                title: 'Block'.tr,
                 value: settings.geoBlockRulesText,
                 example: 'geosite:category-ads-all',
                 enabled: settings.geoRoutingEnabled,
                 onEdit: () => _editRules(
                   context,
-                  title: 'Блокировать',
+                  title: 'Block'.tr,
                   current: settings.geoBlockRulesText,
                   hint: 'geosite:category-ads-all',
                   onSave: settings.setGeoBlockRules,
@@ -93,13 +95,13 @@ class GeoDataScreen extends StatelessWidget {
               const Divider(height: 1),
               _RuleTile(
                 icon: Icons.call_split_rounded,
-                title: 'Напрямую',
+                title: 'Direct'.tr,
                 value: settings.geoDirectRulesText,
                 example: 'geoip:private, geosite:ru',
                 enabled: settings.geoRoutingEnabled,
                 onEdit: () => _editRules(
                   context,
-                  title: 'Напрямую',
+                  title: 'Direct'.tr,
                   current: settings.geoDirectRulesText,
                   hint: 'geoip:private, geosite:ru',
                   onSave: settings.setGeoDirectRules,
@@ -108,13 +110,13 @@ class GeoDataScreen extends StatelessWidget {
               const Divider(height: 1),
               _RuleTile(
                 icon: Icons.shield_rounded,
-                title: 'Через прокси',
+                title: 'Via proxy'.tr,
                 value: settings.geoProxyRulesText,
                 example: 'geosite:google, geoip:telegram',
                 enabled: settings.geoRoutingEnabled,
                 onEdit: () => _editRules(
                   context,
-                  title: 'Через прокси',
+                  title: 'Via proxy'.tr,
                   current: settings.geoProxyRulesText,
                   hint: 'geosite:google, geoip:telegram',
                   onSave: settings.setGeoProxyRules,
@@ -124,16 +126,16 @@ class GeoDataScreen extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           SettingsSection(
-            title: 'Обновления',
-            subtitle: 'Скачанные файлы проверяются по SHA-256 перед заменой.',
+            title: 'Updates'.tr,
+            subtitle: 'Downloaded files are verified with SHA-256 before replacement.'.tr,
             children: [
               SwitchListTile(
                 secondary: Icon(Icons.sync_rounded, color: OrexPalette.of(context).accent),
-                title: const Text('Автоматически проверять обновления'),
+                title: Text('Automatically check for updates'.tr),
                 subtitle: Text(
                   controller.lastCheckedAt == null
-                      ? 'Ещё не проверялось'
-                      : 'Последняя проверка: ${_formatDate(controller.lastCheckedAt!)}',
+                      ? 'Not checked yet'.tr
+                      : 'Last check: {}'.trf([_formatDate(controller.lastCheckedAt!)]),
                 ),
                 value: controller.autoUpdate,
                 onChanged: controller.setAutoUpdate,
@@ -141,15 +143,14 @@ class GeoDataScreen extends StatelessWidget {
               const Divider(height: 1),
               ListTile(
                 leading: Icon(Icons.schedule_rounded, color: OrexPalette.of(context).accent),
-                title: const Text('Интервал проверки'),
-                trailing: DropdownButton<int>(
+                title: Text('Check interval'.tr),
+                trailing: OrexDropdown<int>(
                   value: controller.updateIntervalHours,
-                  underline: const SizedBox.shrink(),
-                  items: const [
-                    DropdownMenuItem(value: 12, child: Text('12 часов')),
-                    DropdownMenuItem(value: 24, child: Text('1 день')),
-                    DropdownMenuItem(value: 72, child: Text('3 дня')),
-                    DropdownMenuItem(value: 168, child: Text('7 дней')),
+                  items: [
+                    DropdownMenuItem(value: 12, child: Text('12 hours'.tr)),
+                    DropdownMenuItem(value: 24, child: Text('1 day'.tr)),
+                    DropdownMenuItem(value: 72, child: Text('3 days'.tr)),
+                    DropdownMenuItem(value: 168, child: Text('7 days'.tr)),
                   ],
                   onChanged: controller.autoUpdate
                       ? (value) {
@@ -194,11 +195,11 @@ class GeoDataScreen extends StatelessWidget {
           FilledButton.icon(
             onPressed: controller.updating ? null : controller.updateNow,
             icon: const Icon(Icons.download_for_offline_rounded),
-            label: Text(controller.updating ? 'Работаем с GeoData…' : 'Обновить GeoData сейчас'),
+            label: Text(controller.updating ? 'Working with GeoData…'.tr : 'Update GeoData now'.tr),
           ),
           const SizedBox(height: 8),
           Text(
-            'Xray перечитывает GeoData при следующем старте соединения.',
+            'Xray rereads GeoData on the next connection start.'.tr,
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodySmall,
           ),
@@ -218,7 +219,7 @@ class GeoDataScreen extends StatelessWidget {
     if (!context.mounted || controller.error != null) return;
     OrexNotice.show(
       context,
-      SnackBar(content: Text('$targetFileName импортирован')),
+      SnackBar(content: Text('{} imported'.trf([targetFileName]))),
     );
   }
 }
@@ -245,10 +246,10 @@ class _AssetTile extends StatelessWidget {
       subtitle: Text(
         asset.installed
             ? '${_formatBytes(asset.sizeBytes)} · ${_formatDate(asset.modifiedAt!)}'
-            : 'Не установлен',
+            : 'Not installed'.tr,
       ),
       trailing: IconButton(
-        tooltip: 'Импортировать свой ${asset.fileName}',
+        tooltip: 'Import your {}'.trf([asset.fileName]),
         onPressed: importing ? null : onImport,
         icon: const Icon(Icons.file_open_rounded),
       ),
@@ -275,7 +276,7 @@ class _RuleTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final shown = value.trim().isEmpty ? 'Пример: $example' : value;
+    final shown = value.trim().isEmpty ? 'Example: {}'.trf([example]) : value;
     return ListTile(
       enabled: enabled,
       leading: Icon(icon, color: enabled ? OrexPalette.of(context).accent : null),
@@ -304,7 +305,7 @@ Future<void> _editRules(
     minLines: 3,
     maxLines: 8,
     hintText: hint,
-    helperText: 'Разделяй правила запятыми, пробелами или переносами строк',
+    helperText: 'Separate rules with commas, spaces or newlines'.tr,
     onSave: onSave,
   );
 }

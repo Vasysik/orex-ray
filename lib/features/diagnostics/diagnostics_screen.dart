@@ -14,8 +14,10 @@ import '../../shared/theme/orex_palette.dart';
 import '../../shared/widgets/orex_adaptive_header.dart';
 import '../../shared/widgets/orex_confirm_dialog.dart';
 import '../../shared/widgets/orex_notice.dart';
+import '../../shared/widgets/orex_dropdown.dart';
 import '../../shared/widgets/settings_section.dart';
 import '../home/tunnel_controller.dart';
+import '../../shared/l10n/orex_l10n.dart';
 
 class DiagnosticsScreen extends StatefulWidget {
   const DiagnosticsScreen({
@@ -98,7 +100,7 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
     if (!mounted) return;
     OrexNotice.show(
       context,
-      const SnackBar(content: Text('Диагностический отчёт скопирован')),
+      SnackBar(content: Text('Diagnostic report copied'.tr)),
     );
   }
 
@@ -106,15 +108,13 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
     if (value == 'info' || value == 'debug') {
       final confirmed = await showDialog<bool>(
             context: context,
-            builder: (dialogContext) => const OrexConfirmDialog(
+            builder: (dialogContext) => OrexConfirmDialog(
               icon: Icons.visibility_outlined,
-              title: 'Подробные сетевые логи',
+              title: 'Verbose network logs'.tr,
               content: Text(
-                'На уровнях «Информация» и «Отладка» Xray может писать адреса '
-                'назначения и другую сетевую диагностику. Используй эти '
-                'режимы только временно при поиске проблемы.',
+                'At "Information" and "Debug" levels Xray may log destination addresses and other network diagnostics. Use these modes only temporarily while troubleshooting.'.tr,
               ),
-              confirmLabel: 'Включить',
+              confirmLabel: 'Enable'.tr,
             ),
           ) ??
           false;
@@ -138,25 +138,24 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
         ),
         const SizedBox(height: 20),
         SettingsSection(
-          title: 'Журнал',
-          subtitle: 'Уровень Xray и служебные события OrexRay.',
+          title: 'Log'.tr,
+          subtitle: 'Xray level and OrexRay service events.'.tr,
           children: [
             ListTile(
               leading:
                   Icon(Icons.terminal_rounded, color: OrexPalette.of(context).accent),
-              title: const Text('Уровень логов'),
+              title: Text('Log level'.tr),
               subtitle: Text(_logLevelTitle(widget.settings.logLevel)),
-              trailing: DropdownButton<String>(
+              trailing: OrexDropdown<String>(
                 value: widget.settings.logLevel,
-                underline: const SizedBox.shrink(),
-                items: const [
-                  DropdownMenuItem(value: 'error', child: Text('Ошибки')),
+                items: [
+                  DropdownMenuItem(value: 'error', child: Text('Errors'.tr)),
                   DropdownMenuItem(
                     value: 'warning',
-                    child: Text('Предупреждения'),
+                    child: Text('Warnings'.tr),
                   ),
-                  DropdownMenuItem(value: 'info', child: Text('Информация')),
-                  DropdownMenuItem(value: 'debug', child: Text('Отладка')),
+                  DropdownMenuItem(value: 'info', child: Text('Information'.tr)),
+                  DropdownMenuItem(value: 'debug', child: Text('Debug'.tr)),
                 ],
                 onChanged: (next) {
                   if (next != null) _setLogLevel(next);
@@ -172,56 +171,54 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
             tint: OrexColors.danger,
             opacity: 0.14,
             padding: const EdgeInsets.all(16),
-            child: Text('Не удалось собрать диагностику: $_error'),
+            child: Text('Failed to collect diagnostics: {}'.trf([_error])),
           )
         else if (value == null)
           const Center(child: CircularProgressIndicator())
         else ...[
           SettingsSection(
-            title: 'Состояние',
-            subtitle: 'Текущая runtime-картина без секретов подключения.',
+            title: 'Status'.tr,
+            subtitle: 'Current runtime picture without connection secrets.'.tr,
             children: [
               _DiagnosticRow(
                 label: 'OrexRay',
                 value: widget.appVersion.settingsSubtitle,
               ),
               _DiagnosticRow(label: 'Xray', value: value.xrayVersion),
-              _DiagnosticRow(label: 'Режим', value: value.mode.title),
-              _DiagnosticRow(label: 'Профиль', value: value.targetName),
-              _DiagnosticRow(label: 'Состояние Xray', value: value.xrayState),
+              _DiagnosticRow(label: 'Mode'.tr, value: value.mode.title),
+              _DiagnosticRow(label: 'Profile'.tr, value: value.targetName),
+              _DiagnosticRow(label: 'Xray status'.tr, value: value.xrayState),
               _DiagnosticRow(label: 'PID', value: value.pid?.toString() ?? '—'),
               _DiagnosticRow(
-                label: 'Порты',
+                label: 'Ports'.tr,
                 value: value.ports.entries
                     .map((e) => '${e.key} ${e.value}')
                     .join(' · '),
               ),
               _DiagnosticRow(
-                label: 'Системный proxy',
+                label: 'System proxy'.tr,
                 value: value.systemProxyStatus,
               ),
               _DiagnosticRow(
-                label: 'Физический интерфейс',
+                label: 'Physical interface'.tr,
                 value: value.outboundInterface ?? '—',
               ),
-              _DiagnosticRow(label: 'Маршрут TUN', value: value.routeSummary),
+              _DiagnosticRow(label: 'TUN route'.tr, value: value.routeSummary),
               _DiagnosticRow(label: 'Watchdog', value: value.restartSummary),
               _DiagnosticRow(
-                label: 'Последний exit code',
+                label: 'Last exit code'.tr,
                 value: value.lastExitCode?.toString() ?? '—',
               ),
               _DiagnosticRow(
-                label: 'Последняя ошибка',
+                label: 'Last error'.tr,
                 value: value.lastError ?? '—',
               ),
               if (Platform.isWindows && value.mode == ConnectionMode.vpnTun)
-                const ListTile(
+                ListTile(
                   leading: Icon(Icons.info_outline_rounded),
-                  title: Text('Значок сети Windows'),
+                  title: Text('Windows network icon'.tr),
                   subtitle: Text(
-                    'NCSI может показывать «Нет доступа к интернету» именно '
-                    'для виртуального TUN-адаптера. Проверка «Маршрут TUN» '
-                    'выше показывает фактический лучший маршрут Windows.',
+                    'NCSI may show "No internet access" specifically for the virtual TUN adapter. The "TUN route" check above shows the actual best Windows route.'.tr,
                   ),
                 ),
             ],
@@ -234,13 +231,13 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Последние ${value.logs.length} строк лога',
+                  'Last {} log lines'.trf([value.logs.length]),
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 10),
                 SelectableText(
                   value.logs.isEmpty
-                      ? 'Журнал пока пуст.'
+                      ? 'The log is empty so far.'.tr
                       : value.logs.join('\n'),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         fontFamily: 'monospace',
@@ -272,20 +269,20 @@ class _DiagnosticsHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return OrexAdaptiveHeader(
-      title: 'Диагностика',
-      subtitle: 'Состояние Xray, watchdog, маршруты и безопасный журнал',
+      title: 'Diagnostics'.tr,
+      subtitle: 'Xray status, watchdog, routes and safe log'.tr,
       icon: Icons.monitor_heart_outlined,
       actions: [
         OrexHeaderAction(
-          tooltip: 'Обновить диагностику',
-          label: 'Обновить',
+          tooltip: 'Refresh diagnostics'.tr,
+          label: 'Update'.tr,
           icon: Icons.refresh_rounded,
           busy: loading,
           onPressed: loading ? null : onRefresh,
         ),
         OrexHeaderAction(
-          tooltip: 'Скопировать отчёт',
-          label: 'Скопировать отчёт',
+          tooltip: 'Copy report'.tr,
+          label: 'Copy report'.tr,
           icon: Icons.copy_rounded,
           onPressed: canCopy ? onCopy : null,
         ),
@@ -311,8 +308,8 @@ class _DiagnosticRow extends StatelessWidget {
 }
 
 String _logLevelTitle(String value) => switch (value) {
-      'warning' => 'Предупреждения',
-      'info' => 'Информация',
-      'debug' => 'Отладка',
-      _ => 'Только ошибки',
+      'warning' => 'Warnings'.tr,
+      'info' => 'Information'.tr,
+      'debug' => 'Debug'.tr,
+      _ => 'Errors only'.tr,
     };

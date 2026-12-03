@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../shared/l10n/orex_l10n.dart';
 
 enum AppRoutingMode {
   all,
@@ -17,15 +18,15 @@ enum AppRoutingMode {
       };
 
   String get title => switch (this) {
-        AppRoutingMode.all => 'Все приложения',
-        AppRoutingMode.excludeSelected => 'Кроме выбранных',
-        AppRoutingMode.onlySelected => 'Только выбранные',
+        AppRoutingMode.all => 'All apps'.tr,
+        AppRoutingMode.excludeSelected => 'Except selected'.tr,
+        AppRoutingMode.onlySelected => 'Selected only'.tr,
       };
 
   String get description => switch (this) {
-        AppRoutingMode.all => 'Весь трафик приложений проходит через VPN',
-        AppRoutingMode.excludeSelected => 'Выбранные приложения обходят VPN',
-        AppRoutingMode.onlySelected => 'Только выбранные приложения используют VPN',
+        AppRoutingMode.all => 'All app traffic goes through the VPN'.tr,
+        AppRoutingMode.excludeSelected => 'Selected apps bypass the VPN'.tr,
+        AppRoutingMode.onlySelected => 'Only selected apps use the VPN'.tr,
       };
 
   static AppRoutingMode fromStorageValue(String? value) => switch (value) {
@@ -47,6 +48,9 @@ class AndroidAppInfo {
   final String label;
   final bool isSystem;
   final bool hasLauncher;
+
+  /// Preinstalled apps with a launcher entry belong in the main app list.
+  bool get isSystemComponent => isSystem && !hasLauncher;
 }
 
 class AppRoutingController extends ChangeNotifier {

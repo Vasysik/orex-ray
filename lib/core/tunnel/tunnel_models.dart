@@ -1,3 +1,5 @@
+import '../../shared/l10n/orex_l10n.dart';
+
 enum ConnectionMode {
   vpnTun,
   systemProxy,
@@ -11,23 +13,23 @@ enum ConnectionMode {
 
   String get title => switch (this) {
         ConnectionMode.vpnTun => 'VPN',
-        ConnectionMode.systemProxy => 'Системный прокси',
-        ConnectionMode.localProxy => 'Локальный прокси',
+        ConnectionMode.systemProxy => 'System proxy'.tr,
+        ConnectionMode.localProxy => 'Local proxy'.tr,
       };
 
   String get shortTitle => switch (this) {
         ConnectionMode.vpnTun => 'VPN',
-        ConnectionMode.systemProxy => 'Система',
-        ConnectionMode.localProxy => 'Прокси',
+        ConnectionMode.systemProxy => 'System'.tr,
+        ConnectionMode.localProxy => 'Proxy'.tr,
       };
 
   String get description => switch (this) {
         ConnectionMode.vpnTun =>
-          'Весь трафик устройства через защищённый туннель',
+          'All device traffic through the secure tunnel'.tr,
         ConnectionMode.systemProxy =>
-          'Приложения Windows, использующие системный прокси',
+          'Windows apps using the system proxy'.tr,
         ConnectionMode.localProxy =>
-          'Локальные SOCKS5 и HTTP точки входа для выбранных приложений',
+          'Local SOCKS5 and HTTP entry points for selected apps'.tr,
       };
 
   static ConnectionMode? fromStorageValue(String? value) => switch (value) {
@@ -58,17 +60,17 @@ enum BalancerStrategy {
       };
 
   String get title => switch (this) {
-        BalancerStrategy.random => 'Случайный',
-        BalancerStrategy.roundRobin => 'По очереди',
-        BalancerStrategy.leastPing => 'Минимальный пинг',
+        BalancerStrategy.random => 'Random'.tr,
+        BalancerStrategy.roundRobin => 'In order'.tr,
+        BalancerStrategy.leastPing => 'Lowest ping'.tr,
       };
 
   String get description => switch (this) {
         BalancerStrategy.random =>
-          'Каждое новое соединение получает случайный доступный сервер',
-        BalancerStrategy.roundRobin => 'Серверы используются по кругу',
+          'Each new connection gets a random available server'.tr,
+        BalancerStrategy.roundRobin => 'Servers are used in round-robin'.tr,
         BalancerStrategy.leastPing =>
-          'Xray выбирает сервер с минимальной измеренной задержкой',
+          'Xray picks the server with the lowest measured latency'.tr,
       };
 
   static BalancerStrategy fromStorageValue(String? value) => switch (value) {
@@ -143,7 +145,7 @@ enum OutboundProtocol {
 }
 
 class TunnelProfile {
-  const TunnelProfile({
+  TunnelProfile({
     required this.id,
     required this.name,
     required this.address,
@@ -364,7 +366,7 @@ class TunnelProfile {
         ? OutboundProtocol.vless
         : OutboundProtocol.fromStorageValue(storedOutboundProtocol);
     if (outboundProtocol == null) {
-      throw const FormatException('Неподдерживаемый протокол профиля');
+      throw FormatException('Unsupported profile protocol'.tr);
     }
     final password = stringValue('password');
     final port = intValue('port');
@@ -376,10 +378,10 @@ class TunnelProfile {
         address.isEmpty ||
         (needsUserId && userId.isEmpty) ||
         (needsPassword && password.isEmpty)) {
-      throw const FormatException('Профиль содержит пустые обязательные поля');
+      throw FormatException('The profile has empty required fields'.tr);
     }
     if (port < 1 || port > 65535) {
-      throw const FormatException('Некорректный порт профиля');
+      throw FormatException('Invalid profile port'.tr);
     }
 
     final rawAlpn = json['alpn'];
@@ -532,7 +534,7 @@ class BalancerProfile {
     if (id.isEmpty ||
         name.isEmpty ||
         (members.isEmpty && memberGroupKeys.isEmpty)) {
-      throw const FormatException('Некорректный балансировщик');
+      throw FormatException('Invalid balancer'.tr);
     }
     final fallbackTarget = (json['fallbackTarget'] as String?)?.trim();
     return BalancerProfile(
@@ -589,8 +591,10 @@ class TunnelTarget {
   bool get isBalancer => balancer != null;
   TunnelProfile get primaryProfile => profiles.first;
   String get endpoint =>
-      isBalancer ? '${profiles.length} серверов' : primaryProfile.endpoint;
-  String get protocol => isBalancer ? 'Балансировщик' : primaryProfile.protocol;
+      isBalancer
+          ? OrexL10n.instance.plural(profiles.length, 'server')
+          : primaryProfile.endpoint;
+  String get protocol => isBalancer ? 'Balancer'.tr : primaryProfile.protocol;
   String get transportLabel =>
       isBalancer ? balancer!.strategy.title : primaryProfile.transportLabel;
   int? get latencyMs {
