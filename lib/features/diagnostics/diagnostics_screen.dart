@@ -18,6 +18,7 @@ import '../../shared/widgets/orex_notice.dart';
 import '../../shared/widgets/orex_dropdown.dart';
 import '../../shared/widgets/settings_section.dart';
 import '../home/tunnel_controller.dart';
+import 'battery_diagnostics_section.dart';
 import '../../shared/l10n/orex_l10n.dart';
 
 class DiagnosticsScreen extends StatefulWidget {
@@ -138,8 +139,8 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
           onCopy: _copy,
         ),
         const SizedBox(height: 20),
-        if (!kReleaseMode) ...[
-          _StatisticsControls(settings: widget.settings),
+        if (!kReleaseMode && Platform.isAndroid) ...[
+          BatteryDiagnosticsSection(appVersion: widget.appVersion),
           const SizedBox(height: 16),
         ],
         SettingsSection(
@@ -254,120 +255,6 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
           ),
         ],
       ],
-    );
-  }
-}
-
-class _StatisticsControls extends StatelessWidget {
-  const _StatisticsControls({required this.settings});
-
-  final ConnectionSettingsController settings;
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: settings,
-      builder: (context, _) => SettingsSection(
-        title: 'Statistics'.tr,
-        subtitle: 'Infrequent updates wake the CPU less.'.tr,
-        children: [
-          _IntervalSlider(
-            title: 'Interface interval'.tr,
-            options: ConnectionSettingsController.statsIntervalOptions,
-            seconds: settings.statsIntervalSeconds,
-            onChanged: settings.setStatsIntervalSeconds,
-          ),
-          if (Platform.isAndroid) ...[
-            const Divider(height: 1),
-            _IntervalSlider(
-              title: 'Notification interval'.tr,
-              options: ConnectionSettingsController.notificationStatsIntervalOptions,
-              seconds: settings.notificationStatsIntervalSeconds,
-              onChanged: settings.setNotificationStatsIntervalSeconds,
-            ),
-          ],
-          const Divider(height: 1),
-          _IntervalSlider(
-            title: 'Ping interval'.tr,
-            options: ConnectionSettingsController.pingIntervalOptions,
-            seconds: settings.pingIntervalSeconds,
-            onChanged: settings.setPingIntervalSeconds,
-          ),
-          if (Platform.isAndroid) ...[
-            const Divider(height: 1),
-            SwitchListTile(
-              secondary: const Icon(Icons.notifications_active_outlined),
-              title: Text('Speed in notification'.tr),
-              value: settings.showNotificationSpeed,
-              onChanged: settings.setShowNotificationSpeed,
-            ),
-            const Divider(height: 1),
-            SwitchListTile(
-              secondary: const Icon(Icons.network_ping_rounded),
-              title: Text('Ping in notification'.tr),
-              value: settings.showNotificationPing,
-              onChanged: settings.setShowNotificationPing,
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _IntervalSlider extends StatefulWidget {
-  const _IntervalSlider({
-    required this.title,
-    required this.options,
-    required this.seconds,
-    required this.onChanged,
-  });
-
-  final String title;
-  final List<int> options;
-  final int seconds;
-  final ValueChanged<int> onChanged;
-
-  @override
-  State<_IntervalSlider> createState() => _IntervalSliderState();
-}
-
-class _IntervalSliderState extends State<_IntervalSlider> {
-  int? _previewIndex;
-
-  String _label(int index) {
-    final seconds = widget.options[index];
-    return seconds >= 60 ? '${seconds ~/ 60} min'.tr : '$seconds s'.tr;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final index = _previewIndex ?? widget.options.indexOf(widget.seconds);
-    final label = _label(index);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('${widget.title} · $label'),
-          Semantics(
-            label: widget.title,
-            child: Slider(
-              value: index.toDouble(),
-              max: (widget.options.length - 1).toDouble(),
-              divisions: widget.options.length - 1,
-              label: label,
-              semanticFormatterCallback: (value) => _label(value.round()),
-              onChanged: (value) =>
-                  setState(() => _previewIndex = value.round()),
-              onChangeEnd: (value) {
-                widget.onChanged(widget.options[value.round()]);
-                setState(() => _previewIndex = null);
-              },
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

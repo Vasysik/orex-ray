@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.app.ActivityManager
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -11,11 +12,13 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.net.Uri
 import android.net.VpnService
+import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.ResultReceiver
+import android.os.SystemClock
 import androidx.core.content.FileProvider
 import android.provider.Settings
 import android.util.Base64
@@ -144,6 +147,13 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, METHOD_CHANNEL)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
+                    "batteryDiagnosticsSnapshot" -> {
+                        if (packageName.endsWith(".debug") || packageName.endsWith(".profile")) {
+                            result.success(batteryDiagnosticsSnapshot())
+                        } else {
+                            result.notImplemented()
+                        }
+                    }
                     "start" -> {
                         val config = call.argument<String>("config")
                         val mode = call.argument<String>("mode") ?: MODE_VPN
@@ -493,6 +503,25 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    private fun batteryDiagnosticsSnapshot(): Map<String, Any?> {
+        val battery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val manager = getSystemService(BatteryManager::class.java)
+        val level = battery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = battery?.getIntExtra(BatteryManager.EXTRA_SCALE, 0) ?: 0
+        return mapOf(
+            "elapsedMs" to SystemClock.elapsedRealtime(),
+            "processCpuMs" to android.os.Process.getElapsedCpuTime(),
+            "levelPercent" to if (scale > 0 && level in 0..scale) level * 100.0 / scale else null,
+            "chargeMicroAh" to manager?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)
+                ?.takeIf { it > 0 },
+            "plugged" to battery?.getIntExtra(BatteryManager.EXTRA_PLUGGED, -1)
+                ?.takeIf { it >= 0 }?.let { it != 0 },
+            "temperatureDeciC" to battery?.getIntExtra(
+                BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE
+            )?.takeUnless { it == Int.MIN_VALUE },
+        )
     }
 
     private fun installUpdateApk(path: String?, result: MethodChannel.Result) {

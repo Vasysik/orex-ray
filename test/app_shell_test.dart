@@ -155,12 +155,6 @@ void main() {
         expect(more.hitTestable(), findsNothing);
 
         if (title == 'Диагностика') {
-          final slider = find.byType(Slider).first;
-          await tester.ensureVisible(slider);
-          await tester.drag(slider, const Offset(300, 0));
-          await tester.pumpAndSettle();
-          expect(settings.statsIntervalSeconds, 30);
-
           final dropdown = find.byType(DropdownButton<String>);
           await tester.ensureVisible(dropdown);
           final palette = OrexPalette.of(tester.element(dropdown));
