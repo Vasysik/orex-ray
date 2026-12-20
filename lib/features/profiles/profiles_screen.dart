@@ -1032,7 +1032,7 @@ class _ProfilesBodyState extends State<_ProfilesBody> {
           );
           return Padding(
             key: ValueKey(profile.id),
-            padding: EdgeInsets.only(bottom: nested ? 4 : 12),
+            padding: EdgeInsets.only(bottom: nested ? 4 : 7),
             child: _selectingServers && allowReorder
                 ? ReorderableDelayedDragStartListener(
                     index: localIndex,
@@ -2365,7 +2365,7 @@ class _ProfileCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final card = RepaintBoundary(
       child: GlassPanel(
-        borderRadius: 22,
+        borderRadius: 18,
         blur: dragging ? 0 : 18,
         tint: multiSelected ? OrexPalette.of(context).accent : null,
         opacity: dragging
@@ -2374,20 +2374,22 @@ class _ProfileCard extends StatelessWidget {
                 ? 0.24
                 : 0.50,
         child: ListTile(
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 8,
-          ),
+          contentPadding: const EdgeInsetsDirectional.only(start: 14, end: 6),
+          horizontalTitleGap: 12,
+          minVerticalPadding: 6,
           mouseCursor: SystemMouseCursors.click,
           onTap: onSelect,
           onLongPress: onLongPress,
           leading: EgressAvatar(
             identity: identity,
+            size: 40,
             selected: selected,
           ),
           title: LayoutBuilder(
             builder: (context, constraints) {
-              final showPingBadge = constraints.maxWidth >= 92;
+              final scale = MediaQuery.textScalerOf(context).scale(12) / 12;
+              final showId = duplicateName && constraints.maxWidth >= 108 * scale;
+              final showPingBadge = constraints.maxWidth >= (showId ? 182 : 108) * scale;
               return Row(
                 children: [
                   Expanded(
@@ -2397,7 +2399,7 @@ class _ProfileCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  if (duplicateName) ...[
+                  if (showId) ...[
                     const SizedBox(width: 8),
                     Tooltip(
                       message: 'Profile ID: {}'.trf([profile.id]),
@@ -2412,6 +2414,7 @@ class _ProfileCard extends StatelessWidget {
                       ),
                     ),
                   ],
+                  if (showPingBadge) const SizedBox(width: 6),
                   ClipRect(
                     child: ConstrainedBox(
                       constraints: BoxConstraints(
@@ -2437,15 +2440,13 @@ class _ProfileCard extends StatelessWidget {
               );
             },
           ),
-          subtitle: Padding(
-            padding: const EdgeInsets.only(top: 5),
-            child: Text(
-              '${profile.endpoint}\n${profile.protocol} · ${profile.transportLabel}',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
+          subtitle: Text(
+            '${profile.endpoint} · ${profile.protocol} · ${profile.transportLabel}',
+            textDirection: TextDirection.ltr,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.bodySmall,
           ),
-          isThreeLine: true,
           trailing: selectionMode
               ? Checkbox(
                   value: multiSelected,

@@ -181,6 +181,37 @@ void main() {
     expect(find.text('Пароль (необязательно)'), findsOneWidget);
   });
 
+  testWidgets('compact profile shows its original endpoint and protocol on one line', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final profiles = await ProfilesController.load();
+    final settings = await ConnectionSettingsController.load(operatingSystem: 'android');
+    final profile = await profiles.importVlessLink(
+      'vless://11111111-1111-4111-8111-111111111111@192.0.2.1:443'
+      '?encryption=none&security=none&type=tcp#private.example.org',
+    );
+    final tunnel = TunnelController(
+      engine: const _ProfilesTestTunnelEngine(),
+      profiles: profiles,
+      settings: settings,
+    );
+    addTearDown(() {
+      tunnel.dispose();
+      profiles.dispose();
+      settings.dispose();
+    });
+    await tester.pumpWidget(MaterialApp(
+      theme: OrexTheme.dark,
+      home: Scaffold(body: ProfilesScreen(profiles: profiles, tunnel: tunnel)),
+    ));
+    await tester.pumpAndSettle();
+    final endpoint = find.text('${profile.endpoint} · ${profile.protocol} · ${profile.transportLabel}');
+    expect(endpoint, findsOneWidget);
+    expect(tester.widget<Text>(endpoint).maxLines, 1);
+    final tile = find.ancestor(of: endpoint, matching: find.byType(ListTile));
+    expect(tester.getSize(tile).height, lessThanOrEqualTo(80));
+    expect(profiles.exportXrayJson(profileId: profile.id), contains('192.0.2.1'));
+  });
+
   testWidgets('duplicate profile names show distinct stable IDs',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
