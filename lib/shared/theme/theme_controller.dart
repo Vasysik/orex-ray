@@ -20,11 +20,13 @@ class ThemeController extends ChangeNotifier {
     this._mode,
     this._glassEnabled,
     this._launcherIconFollowsTheme,
+    this._hideAddresses,
     this._selectedId,
     List<SimpleThemeProfile> themes,
   ) : _themes = themes;
 
   static const _modeKey = 'orex_ray_theme_mode';
+  static const _hideAddressesKey = 'orex_ray_hide_addresses_v1';
   static const _glassKey = 'orex_ray_glass_enabled';
   static const _launcherIconKey = 'orex_ray_launcher_icon_follows_theme';
   static const _themesKey = 'orex_ray_simple_themes_v1';
@@ -34,6 +36,8 @@ class ThemeController extends ChangeNotifier {
 
   ThemeMode _mode;
   ThemeMode get mode => _mode;
+  bool _hideAddresses;
+  bool get hideAddresses => _hideAddresses;
   bool _glassEnabled;
   bool get glassEnabled => _glassEnabled;
   bool _launcherIconFollowsTheme;
@@ -186,6 +190,7 @@ class ThemeController extends ChangeNotifier {
       mode,
       prefs.getBool(_glassKey) ?? true,
       prefs.getBool(_launcherIconKey) ?? false,
+      prefs.getBool(_hideAddressesKey) ?? false,
       profiles.any((item) => item.id == selected) ? selected : null,
       profiles,
     );
@@ -652,6 +657,14 @@ class ThemeController extends ChangeNotifier {
     _selectedId = imported.id;
     await _saveThemes();
     return imported;
+  }
+
+  Future<void> setHideAddresses(bool enabled) async {
+    if (_hideAddresses == enabled) return;
+    _hideAddresses = enabled;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_hideAddressesKey, _hideAddresses);
   }
 
   Future<void> setGlassEnabled(bool enabled) async {

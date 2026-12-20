@@ -13,6 +13,25 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  testWidgets('address privacy is opt-in and survives theme reload', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final theme = await ThemeController.load();
+    addTearDown(theme.dispose);
+    expect(theme.hideAddresses, isFalse);
+    await tester.pumpWidget(MaterialApp(
+      theme: OrexTheme.light,
+      home: Scaffold(body: AppearanceScreen(theme:theme)),
+    ));
+    final toggle = find.byKey(const ValueKey('appearance-hide-addresses'));
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(theme.hideAddresses, isTrue);
+    final loaded = await ThemeController.load();
+    addTearDown(loaded.dispose);
+    expect(loaded.hideAddresses, isTrue);
+  });
+
   testWidgets('Windows shortcut setting uses the standard two-line switch row',
       (tester) async {
     if (!Platform.isWindows) return;

@@ -21,6 +21,7 @@ import '../platform/windows/windows_lifecycle_controller.dart';
 import '../shared/theme/glass.dart';
 import '../shared/theme/orex_theme.dart';
 import '../shared/theme/orex_palette.dart';
+import '../shared/widgets/address_privacy.dart';
 import '../shared/widgets/squirrel_mascot.dart';
 import '../shared/theme/theme_controller.dart';
 import '../shared/l10n/orex_l10n.dart';
@@ -350,6 +351,10 @@ class _OrexRayAppState extends State<OrexRayApp> with WidgetsBindingObserver {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
+      builder: (_, child) => AddressPrivacy(
+        enabled: widget.theme.hideAddresses,
+        child: child!,
+      ),
       home: AppShell(
         tunnel: _tunnel,
         profiles: widget.profiles,

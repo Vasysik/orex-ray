@@ -555,6 +555,10 @@ handles JSON escaping. Windows uses bundled data when elevated. Run without
 administrator rights to use external files. Automatic updates only replace
 the two standard files.
 
+**Interface → Hide addresses** masks server addresses on the home screen
+and in lists. Editors, exports and copied proxy links retain the original
+values. Check custom names and system notifications before sharing a screen.
+
 Custom `.dat` files are considered trusted user input: OrexRay does not try
 to "fix" their content and passes them to Xray on the next core start.
 

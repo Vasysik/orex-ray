@@ -30,6 +30,8 @@ const orexL10nAr = <String, String>{
   'Edit': 'تعديل',
   'Search categories': 'البحث في الفئات',
   'Nothing found': 'لم يتم العثور على نتائج',
+  'Hide addresses': 'إخفاء العناوين',
+  'Hide IPs and hosts. Editors and exports show original data.': 'إخفاء عناوين IP وأسماء المضيفين. تظهر البيانات الأصلية عند التحرير والتصدير.',
   'Domains': 'النطاقات',
   'Add rule': 'إضافة قاعدة',
   'Edit rule': 'تعديل القاعدة',

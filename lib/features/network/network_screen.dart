@@ -5,6 +5,7 @@ import '../../core/geodata/geo_rule.dart';
 import '../../core/geodata/geodata_controller.dart';
 import '../../core/settings/connection_settings_controller.dart';
 import '../../shared/theme/orex_palette.dart';
+import '../../shared/widgets/address_privacy.dart';
 import '../../shared/widgets/orex_edit_dialog.dart';
 import '../../shared/widgets/orex_radio_group.dart';
 import '../../shared/widgets/settings_section.dart';
@@ -68,8 +69,8 @@ class NetworkScreen extends StatelessWidget {
                         subtitle: Text(
                           preset == DnsPreset.custom &&
                                   settings.customDns.isNotEmpty
-                              ? settings.customDns
-                              : preset.description,
+                              ? context.privateAddress(settings.customDns)
+                              : context.privateLabel(preset.description),
                         ),
                       ),
                   ],
@@ -84,7 +85,7 @@ class NetworkScreen extends StatelessWidget {
                   subtitle: Text(
                     settings.customDns.isEmpty
                         ? 'Not set'.tr
-                        : settings.customDns,
+                        : context.privateAddress(settings.customDns),
                   ),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   mouseCursor: SystemMouseCursors.click,
@@ -158,8 +159,8 @@ class NetworkScreen extends StatelessWidget {
                         subtitle: Text(
                           preset == LatencyProbePreset.custom &&
                                   settings.customLatencyProbeUrl.isNotEmpty
-                              ? settings.customLatencyProbeUrl
-                              : preset.description,
+                              ? context.privateAddress(settings.customLatencyProbeUrl)
+                              : context.privateLabel(preset.description),
                         ),
                       ),
                   ],
@@ -173,7 +174,7 @@ class NetworkScreen extends StatelessWidget {
                     color: OrexPalette.of(context).accent,
                   ),
                   title: Text('Change URL'.tr),
-                  subtitle: Text(settings.customLatencyProbeUrl),
+                  subtitle: Text(context.privateAddress(settings.customLatencyProbeUrl)),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   mouseCursor: SystemMouseCursors.click,
                   onTap: () => _editCustomLatencyProbeUrl(context, settings),

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'address_privacy.dart';
 import 'orex_notice.dart';
 import '../../shared/l10n/orex_l10n.dart';
 
@@ -80,7 +81,7 @@ class OrexProxyCopy {
             dense: true,
             contentPadding: EdgeInsets.zero,
             leading: Icon(Icons.computer_rounded),
-            title: Text('127.0.0.1 · this device'.tr),
+            title: Text(context.privateLabel('127.0.0.1 · this device'.tr)),
           ),
         ),
         if (!allowLan)
@@ -101,9 +102,9 @@ class OrexProxyCopy {
                 dense: true,
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.lan_rounded),
-                title: Text(item.address),
+                title: Text(context.privateAddress(item.address)),
                 subtitle: Text(
-                  item.interfaceName,
+                  context.privateLabel(item.interfaceName),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),

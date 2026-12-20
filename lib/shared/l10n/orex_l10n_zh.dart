@@ -30,6 +30,8 @@ const orexL10nZh = <String, String>{
   'Edit': '编辑',
   'Search categories': '搜索分类',
   'Nothing found': '未找到结果',
+  'Hide addresses': '隐藏地址',
+  'Hide IPs and hosts. Editors and exports show original data.': '隐藏 IP 和主机名。编辑和导出时仍会显示原始数据。',
   'Domains': '域名',
   'Add rule': '添加规则',
   'Edit rule': '编辑规则',

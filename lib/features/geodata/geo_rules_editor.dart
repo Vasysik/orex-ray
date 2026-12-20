@@ -8,6 +8,7 @@ import '../../shared/theme/orex_palette.dart';
 import '../../shared/widgets/orex_confirm_dialog.dart';
 import '../../shared/widgets/orex_notice.dart';
 import '../../shared/widgets/settings_section.dart';
+import '../../shared/widgets/address_privacy.dart';
 import 'filter_library.dart';
 
 String _fieldName(GeoField field) => switch (field) {
@@ -105,7 +106,7 @@ class _GeoRulesEditorState extends State<GeoRulesEditor> {
         context: context,
         builder: (context) => OrexConfirmDialog(
           title: 'Delete rule?'.tr,
-          content: Text(_summary(rule),
+          content: Text(_summary(context, rule),
               maxLines: 5, overflow: TextOverflow.ellipsis),
           confirmLabel: 'Delete'.tr,
         ),
@@ -133,21 +134,24 @@ class _GeoRulesEditorState extends State<GeoRulesEditor> {
     return null;
   }
 
-  String _title(GeoRule rule) {
-    if (rule.name.isNotEmpty) return rule.name;
+  String _title(BuildContext context, GeoRule rule) {
+    if (rule.name.isNotEmpty) return context.privateLabel(rule.name);
     return _presetName(rule) ??
         [_actionName(rule.action), _fieldName(rule.field)].join(' · ');
   }
 
-  String _summary(GeoRule rule) {
+  String _summary(BuildContext context, GeoRule rule) {
     final values = rule.editorEntries.take(4).join(' · ');
-    return rule.name.isEmpty ? values : '${_actionName(rule.action)} · $values';
+    final shown = rule.field == GeoField.protocol
+        ? values
+        : context.privateAddress(values);
+    return rule.name.isEmpty ? shown : '${_actionName(rule.action)} · $shown';
   }
 
   Widget _row(
       BuildContext context, int index, List<GeoRule> rules, bool narrow) {
     final rule = rules[index];
-    final title = _title(rule);
+    final title = _title(context, rule);
     final tile = ListTile(
       key: narrow ? null : ObjectKey(rule),
       minTileHeight: _rowHeight(context),
@@ -177,7 +181,7 @@ class _GeoRulesEditorState extends State<GeoRulesEditor> {
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(height: 1.2)),
           if (_presetName(rule) == null)
-            Text(_summary(rule),
+            Text(_summary(context, rule),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(

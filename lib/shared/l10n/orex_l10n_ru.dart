@@ -26,6 +26,8 @@ const orexL10nRu = <String, String>{
   'Restore default ranges': 'Вернуть исходные диапазоны',
   'Category list unavailable. Enter a value in the editor.': 'Не удалось прочитать категории. Введи значение в редакторе.',
   'Search categories': 'Поиск категории',
+  'Hide addresses': 'Скрывать адреса',
+  'Hide IPs and hosts. Editors and exports show original data.': 'Скрывает IP и домены. При редактировании и экспорте видны исходные данные.',
   'Domains': 'Домены',
   'Add rule': 'Добавить правило',
   'Edit rule': 'Изменить правило',

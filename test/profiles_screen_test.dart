@@ -12,7 +12,9 @@ import 'package:orex_ray/core/profiles/subscription_source.dart';
 import 'package:orex_ray/core/settings/connection_settings_controller.dart';
 import 'package:orex_ray/core/tunnel/tunnel_engine.dart';
 import 'package:orex_ray/core/tunnel/tunnel_models.dart';
+import 'package:orex_ray/features/home/home_screen.dart';
 import 'package:orex_ray/features/home/tunnel_controller.dart';
+import 'package:orex_ray/shared/widgets/address_privacy.dart';
 import 'package:orex_ray/features/profiles/profiles_screen.dart';
 import 'package:orex_ray/shared/theme/orex_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -181,7 +183,7 @@ void main() {
     expect(find.text('Пароль (необязательно)'), findsOneWidget);
   });
 
-  testWidgets('compact profile shows its original endpoint and protocol on one line', (tester) async {
+  testWidgets('compact profile and private home keep the original endpoint', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final profiles = await ProfilesController.load();
     final settings = await ConnectionSettingsController.load(operatingSystem: 'android');
@@ -199,16 +201,30 @@ void main() {
       profiles.dispose();
       settings.dispose();
     });
-    await tester.pumpWidget(MaterialApp(
-      theme: OrexTheme.dark,
-      home: Scaffold(body: ProfilesScreen(profiles: profiles, tunnel: tunnel)),
-    ));
-    await tester.pumpAndSettle();
+    Future<void> show(bool hidden, Widget body) async {
+      await tester.pumpWidget(MaterialApp(
+        theme: OrexTheme.dark,
+        builder: (_, child) => AddressPrivacy(enabled: hidden, child: child!),
+        home: Scaffold(body: body),
+      ));
+      await tester.pumpAndSettle();
+    }
+    final list = ProfilesScreen(profiles: profiles, tunnel: tunnel);
+    await show(false, list);
     final endpoint = find.text('${profile.endpoint} · ${profile.protocol} · ${profile.transportLabel}');
     expect(endpoint, findsOneWidget);
     expect(tester.widget<Text>(endpoint).maxLines, 1);
     final tile = find.ancestor(of: endpoint, matching: find.byType(ListTile));
     expect(tester.getSize(tile).height, lessThanOrEqualTo(80));
+    await show(true, list);
+    expect(find.textContaining('192.0.2.1'), findsNothing);
+    expect(find.textContaining('private.example.org'), findsNothing);
+    expect(find.text('${profile.protocol} · ${profile.transportLabel}'), findsOneWidget);
+    await show(true, HomeScreen(tunnel:tunnel));
+    expect(find.textContaining('192.0.2.1'), findsNothing);
+    expect(find.textContaining('private.example.org'), findsNothing);
+    await show(false, list);
+    expect(endpoint, findsOneWidget);
     expect(profiles.exportXrayJson(profileId: profile.id), contains('192.0.2.1'));
   });
 

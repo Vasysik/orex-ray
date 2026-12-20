@@ -30,6 +30,8 @@ const orexL10nPl = <String, String>{
   'Edit': 'Edytuj',
   'Search categories': 'Szukaj kategorii',
   'Nothing found': 'Nic nie znaleziono',
+  'Hide addresses': 'Ukryj adresy',
+  'Hide IPs and hosts. Editors and exports show original data.': 'Ukrywa adresy IP i nazwy hostów. Edycja i eksport pokazują oryginalne dane.',
   'Domains': 'Domeny',
   'Add rule': 'Dodaj regułę',
   'Edit rule': 'Edytuj regułę',
