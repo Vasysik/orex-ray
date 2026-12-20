@@ -37,6 +37,13 @@ class _Option {
   final String title;
   final String? region;
 
+  // .su is still a usable domain zone. It has no modern GeoIP country
+  // equivalent, and resolving SU via CLDR would incorrectly label it Russia.
+  static final _sovietNames = [
+    for (final locale in OrexL10n.supportedLocales)
+      OrexL10n.catalogFor(locale)['USSR'] ?? 'USSR',
+  ];
+
   String label(TextDirection direction) {
     final code = region;
     if (code == null) return title;
@@ -50,12 +57,15 @@ class _Option {
       query.isEmpty ||
       value.toLowerCase().contains(query) ||
       (region?.contains(query) ?? false) ||
+      (region == 'su' &&
+          _sovietNames.any((name) => name.toLowerCase().contains(query))) ||
       title.toLowerCase().contains(query) ||
       (regionNames[region]?.any((s) => s.toLowerCase().contains(query)) ??
           false);
 }
 
 String _regionTitle(String code) {
+  if (code == 'su') return 'USSR'.tr;
   final names = regionNames[code];
   if (names == null) return code.toUpperCase();
   final index = regionLanguages.indexOf(OrexL10n.instance.locale.languageCode);
@@ -105,9 +115,11 @@ class _FilterLibraryState extends State<FilterLibrary> {
     super.dispose();
   }
 
-  late final _regions = regionNames.keys.where((code) => code != 'xk').toList()
-    ..sort((a, b) =>
-        _regionTitle(a).toLowerCase().compareTo(_regionTitle(b).toLowerCase()));
+  late final _regions = [
+    ...regionNames.keys.where((code) => code != 'xk'),
+    if (widget.field == GeoField.domain) 'su',
+  ]..sort((a, b) =>
+      _regionTitle(a).toLowerCase().compareTo(_regionTitle(b).toLowerCase()));
 
   // Shortcuts shared by public routing profiles, not usage telemetry.
   // Never suggest a tag missing from an installed replacement database.
@@ -160,7 +172,7 @@ class _FilterLibraryState extends State<FilterLibrary> {
 
   late final _zones = [
     if (widget.field == GeoField.domain)
-      for (final zone in ['.app', '.com', '.dev', '.eu', '.net', '.org', '.su'])
+      for (final zone in ['.app', '.com', '.dev', '.eu', '.net', '.org'])
         _Option.zone(zone),
   ];
 
@@ -201,6 +213,7 @@ class _FilterLibraryState extends State<FilterLibrary> {
   Widget _leading(_Option row) {
     final region = row.region;
     if (region != null &&
+        region != 'su' &&
         FlagCode.fromCountryCode(region.toUpperCase()) != null) {
       return CountryFlag.fromCountryCode(
         region.toUpperCase(),
@@ -220,31 +233,41 @@ class _FilterLibraryState extends State<FilterLibrary> {
     );
   }
 
-  Widget _countryList(List<_Option> source) {
-    final countries = source.where((item) => item.region != null).toList();
-    if (_query.isNotEmpty) return _list(countries);
+  late final _shortcuts = _shortcutCodes();
 
+  Set<String> _shortcutCodes() {
     // Shortcuts only. Do not infer the user's location or change rule order.
     final first = switch (OrexL10n.instance.locale.languageCode) {
+      'tr' => 'tr',
       'pl' => 'pl',
       'zh' => 'cn',
       'ar' => 'ae',
       'en' => 'us',
       _ => 'ru',
     };
-    final shortcuts = {first, 'ru', 'cn', 'ir', 'tr'};
-    final pinned = [
-      for (final code in shortcuts)
-        ...countries.where((row) => row.region == code),
-    ];
+    return {first, 'ru', 'cn', 'ir', 'tr'};
+  }
+
+  List<_Option> _quickCountries(List<_Option> source) => [
+        for (final code in _shortcuts)
+          ...source.where((row) => row.region == code),
+      ];
+
+  Widget _countryList(List<_Option> source) {
+    final countries = source.where((item) => item.region != null).toList();
+    if (_query.isNotEmpty) return _list(countries);
+    final pinned = _quickCountries(countries);
     return _list([
       ...pinned,
-      ...countries.where((row) => !shortcuts.contains(row.region)),
-    ], quickCount: pinned.length);
+      ...countries.where((row) => !_shortcuts.contains(row.region)),
+    ], headers: {
+      if (pinned.isNotEmpty) 0: 'Quick access'.tr,
+      if (pinned.isNotEmpty) pinned.length: 'Other countries'.tr,
+    });
   }
 
   Widget _list(List<_Option> source,
-      {Map<String, String>? saved, int quickCount = 0}) {
+      {Map<String, String>? saved, Map<int, String> headers = const {}}) {
     final rows = source.where((item) => item.matches(_query)).toList();
     final theme = Theme.of(context);
     if (rows.isEmpty && saved == null) {
@@ -308,7 +331,8 @@ class _FilterLibraryState extends State<FilterLibrary> {
             });
           },
         );
-        if (quickCount > 0 && (index == 0 || index == quickCount)) {
+        final header = headers[index];
+        if (header != null) {
           return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -316,8 +340,7 @@ class _FilterLibraryState extends State<FilterLibrary> {
                   padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 0),
                   child: Semantics(
                     header: true,
-                    child: Text(
-                        index == 0 ? 'Quick access'.tr : 'Other countries'.tr,
+                    child: Text(header,
                         style: theme.textTheme.labelMedium?.copyWith(
                           color: OrexPalette.readableText(
                               theme.colorScheme.primary,
@@ -410,15 +433,20 @@ class _FilterLibraryState extends State<FilterLibrary> {
     ], saved: saved);
   }
 
+  List<_Option> _availablePopular(List<_Option>? database) {
+    if (database == null) return _popular;
+    final available = database.map((item) => item.value).toSet();
+    return _popular.where((row) => available.contains(row.value)).toList();
+  }
+
   Widget _suggestions([List<_Option>? database]) {
-    final available = database?.map((row) => row.value).toSet();
-    final popular = [
-      for (final item in _popular)
-        if (available == null || available.contains(item.value)) item,
-    ];
-    // The initial search also finds countries and less common file tags.
+    final popular = _availablePopular(database);
+    final countries =
+        widget.field == GeoField.ip ? database ?? _countries : _countries;
     if (_query.isEmpty) {
+      final quick = _quickCountries(countries);
       if (popular.isEmpty &&
+          quick.isEmpty &&
           _standard != null &&
           database != null &&
           database.isNotEmpty) {
@@ -431,16 +459,36 @@ class _FilterLibraryState extends State<FilterLibrary> {
           ),
         );
       }
-      return _list(popular);
+      return _list([
+        ...popular,
+        ...quick
+      ], headers: {
+        if (quick.isNotEmpty) popular.length: 'Countries'.tr,
+      });
     }
+    // Search all standard tags and countries, even outside the shortlist.
+    final shown = popular.map((item) => item.value).toSet();
     return _list([
       ...popular,
-      if (database != null) ...database.where((row) => !_popular.contains(row)),
-      if (widget.field == GeoField.domain) ..._zones,
-      if (widget.field == GeoField.domain ||
-          (widget.field == GeoField.ip && database == null))
-        ..._countries,
+      if (database != null)
+        ...database.where((row) => !shown.contains(row.value)),
+      ..._zones,
+      if (widget.field == GeoField.domain || database == null) ..._countries,
     ]);
+  }
+
+  Widget _categories(List<_Option> rows) {
+    if (_query.isNotEmpty) return _list(rows);
+    final pinned = _availablePopular(rows);
+    if (pinned.isEmpty) return _list(rows);
+    final shown = pinned.map((item) => item.value).toSet();
+    return _list([
+      ...pinned,
+      ...rows.where((row) => !shown.contains(row.value)),
+    ], headers: {
+      0: 'Popular'.tr,
+      pinned.length: 'Other categories'.tr
+    });
   }
 
   late final _tabs = <(String, Widget Function())>[
@@ -458,8 +506,18 @@ class _FilterLibraryState extends State<FilterLibrary> {
             : _countryList(_countries)
       ),
     if (widget.field == GeoField.domain)
-      ('Domain zones'.tr, () => _list(_zones)),
-    for (final asset in _assets) (asset.name, () => _database(asset)),
+      (
+        'Domain zones'.tr,
+        () => _list([
+              ..._zones,
+              ..._countries.where((row) => row.region == 'su'),
+            ])
+      ),
+    for (final asset in _assets)
+      (
+        asset.name,
+        () => _database(asset, display: asset == _standard ? _categories : null)
+      ),
     ('Custom entries'.tr, _saved),
     (
       'Selected only'.tr,

@@ -1,6 +1,8 @@
 // Partial catalog. Missing strings use the English source.
 const orexL10nPl = <String, String>{
   'Custom entries': 'Niestandardowe',
+  'USSR': 'ZSRR',
+  'Other categories': 'Pozostałe kategorie',
   'Quick access': 'Szybki dostęp',
   'Other countries': 'Pozostałe kraje',
   'IP ranges': 'Zakresy IP',

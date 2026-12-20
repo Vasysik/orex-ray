@@ -668,7 +668,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('geosite:youtube'), findsOneWidget);
     expect(find.text('geosite:google'), findsNothing);
-    expect(find.textContaining('regexp:'), findsNothing);
+    expect(find.text('Россия .ru'), findsOneWidget);
+    expect(find.text('Россия .рф'), findsOneWidget);
+    expect(find.text('Польша .pl'), findsNothing);
     await tester.tap(find.text('YouTube'));
     await tester.pumpAndSettle();
     final search = find.byType(TextField);
@@ -677,7 +679,18 @@ void main() {
     expect(find.text('geosite:another-tag'), findsOneWidget);
     await tester.enterText(search, '');
     await tester.pumpAndSettle();
+    await selectLibraryTab(tester, 'GeoSite');
+    expect(find.text('Other categories'.tr), findsOneWidget);
+    expect(find.text('geosite:youtube'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('geosite:youtube')).dy,
+        lessThan(tester.getTopLeft(find.text('geosite:another-tag')).dy));
     await selectLibraryTab(tester, 'Countries'.tr);
+    await tester.enterText(search, 'СССР');
+    await tester.pumpAndSettle();
+    expect(find.text('СССР .su'), findsOneWidget);
+    expect(find.text(r'regexp:.*\.su$'), findsOneWidget);
+    await tester.tap(find.text('СССР .su'));
+    await tester.pumpAndSettle();
     await tester.enterText(search, 'Россия');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Россия .рф'));
@@ -691,6 +704,7 @@ void main() {
     expect(find.text('geosite:youtube'), findsOneWidget);
     expect(find.text(r'regexp:.*\.xn--p1ai$'), findsOneWidget);
     expect(find.text(r'regexp:.*\.com$'), findsOneWidget);
+    expect(find.text(r'regexp:.*\.su$'), findsOneWidget);
   });
 
   testWidgets('country and zone menus fit all locales with enlarged text',
@@ -726,6 +740,7 @@ void main() {
         'ru': 'ru',
         'pl': 'pl',
         'ar': 'ae',
+        'tr': 'tr',
         'zh': 'cn'
       }[code]!;
       final firstTile =
@@ -743,6 +758,26 @@ void main() {
       expect(find.text('.com'), findsOneWidget);
       expect(tester.takeException(), isNull);
     }
+  });
+
+  testWidgets('popular GeoIP countries and services use real tags once',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'orex_ray_language': 'pl'});
+    await OrexL10n.load();
+    await tester.pumpWidget(MaterialApp(
+      theme: OrexTheme.dark,
+      home: FilterLibrary(
+          field: GeoField.ip, controller: _LibraryData(), initial: ''),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('geoip:pl'), findsOneWidget);
+    expect(find.text('geoip:ru'), findsNothing);
+    expect(find.text('geoip:su'), findsNothing);
+    await selectLibraryTab(tester, 'GeoIP');
+    expect(find.text('geoip:telegram'), findsOneWidget);
+    expect(find.text('geoip:pl'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('geoip:telegram')).dy,
+        lessThan(tester.getTopLeft(find.text('geoip:pl')).dy));
   });
 
   testWidgets('a country-only GeoIP file links to its available tags',
@@ -866,7 +901,7 @@ void main() {
                 )),
       ));
       await tap(find.text('Open'));
-      expect(find.text('Россия .ru'), findsNothing);
+      expect(find.text('Польша .pl'), findsNothing);
       final sources = find.byType(DropdownButton<int>);
       if (sources.evaluate().isNotEmpty) await tap(sources);
       await tap(find.text('Custom entries'.tr).last);

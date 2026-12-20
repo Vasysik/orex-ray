@@ -1,6 +1,8 @@
 /// Russian translations for the English source strings.
 const orexL10nRu = <String, String>{
   'Custom entries': 'Пользовательские',
+  'USSR': 'СССР',
+  'Other categories': 'Другие категории',
   'Quick access': 'Быстрый доступ',
   'Other countries': 'Остальные страны',
   'IP ranges': 'Диапазоны IP',

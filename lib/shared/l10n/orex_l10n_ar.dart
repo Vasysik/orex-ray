@@ -1,6 +1,8 @@
 // Partial catalog. Missing strings use the English source.
 const orexL10nAr = <String, String>{
   'Custom entries': 'عناصر مخصصة',
+  'USSR': 'الاتحاد السوفيتي',
+  'Other categories': 'فئات أخرى',
   'Quick access': 'وصول سريع',
   'Other countries': 'بلدان أخرى',
   'IP ranges': 'نطاقات IP',
