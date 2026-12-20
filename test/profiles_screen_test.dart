@@ -185,12 +185,17 @@ void main() {
 
   testWidgets('compact profile and private home keep the original endpoint', (tester) async {
     SharedPreferences.setMockInitialValues({});
-    final profiles = await ProfilesController.load();
+    final profiles = await ProfilesController.load(
+      latencyProbe: _CountingProfilesLatencyProbe(
+        const LatencyProbeResult.success(600),
+      ),
+    );
     final settings = await ConnectionSettingsController.load(operatingSystem: 'android');
     final profile = await profiles.importVlessLink(
       'vless://11111111-1111-4111-8111-111111111111@192.0.2.1:443'
       '?encryption=none&security=none&type=tcp#private.example.org',
     );
+    await profiles.refreshLatency(profile.id);
     final tunnel = TunnelController(
       engine: const _ProfilesTestTunnelEngine(),
       profiles: profiles,
@@ -216,16 +221,43 @@ void main() {
     expect(tester.widget<Text>(endpoint).maxLines, 1);
     final tile = find.ancestor(of: endpoint, matching: find.byType(ListTile));
     expect(tester.getSize(tile).height, lessThanOrEqualTo(80));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final compact = find.text('${profile.protocol} · ${profile.transportLabel}');
+    for (final width in [360.0, 790.0]) {
+      await tester.binding.setSurfaceSize(Size(width, 720));
+      await tester.pumpAndSettle();
+      final label = width == 360 ? compact : endpoint;
+      expect(label, findsOneWidget);
+      final row = find.ancestor(of: label, matching: find.byType(ListTile));
+      final menu = find.descendant(
+          of: row, matching: find.byType(PopupMenuButton<String>));
+      final ping = find.descendant(of: row, matching: find.text('600 мс'));
+      expect(tester.getCenter(ping).dy, closeTo(tester.getCenter(menu).dy, 1));
+      expect(tester.getRect(menu).left - tester.getRect(ping).right,
+          inInclusiveRange(0, 12));
+      expect(tester.getSize(menu).width, greaterThanOrEqualTo(48));
+    }
     await show(true, list);
     expect(find.textContaining('192.0.2.1'), findsNothing);
     expect(find.textContaining('private.example.org'), findsNothing);
-    expect(find.text('${profile.protocol} · ${profile.transportLabel}'), findsOneWidget);
+    expect(compact, findsOneWidget);
     await show(true, HomeScreen(tunnel:tunnel));
     expect(find.textContaining('192.0.2.1'), findsNothing);
     expect(find.textContaining('private.example.org'), findsNothing);
     await show(false, list);
     expect(endpoint, findsOneWidget);
     expect(profiles.exportXrayJson(profileId: profile.id), contains('192.0.2.1'));
+
+    // At the same width, only the longer endpoint should be omitted.
+    final longHost = '${'long-server-name.' * 5}example.org';
+    await profiles.importVlessLink(
+      'vless://22222222-2222-4222-8222-222222222222@$longHost:443'
+      '?encryption=none&security=none&type=tcp#Long',
+    );
+    await tester.pumpAndSettle();
+    expect(endpoint, findsOneWidget);
+    expect(compact, findsOneWidget);
+    expect(find.textContaining(longHost), findsNothing);
   });
 
   testWidgets('duplicate profile names show distinct stable IDs',

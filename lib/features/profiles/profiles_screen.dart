@@ -2367,6 +2367,8 @@ class _ProfileCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const avatarSize = 40.0;
+    const titleGap = 12.0;
     final card = RepaintBoundary(
       child: GlassPanel(
         borderRadius: 18,
@@ -2379,21 +2381,21 @@ class _ProfileCard extends StatelessWidget {
                 : 0.50,
         child: ListTile(
           contentPadding: const EdgeInsetsDirectional.only(start: 14, end: 6),
-          horizontalTitleGap: 12,
+          horizontalTitleGap: titleGap,
           minVerticalPadding: 6,
           mouseCursor: SystemMouseCursors.click,
           onTap: onSelect,
           onLongPress: onLongPress,
           leading: EgressAvatar(
             identity: identity,
-            size: 40,
+            size: avatarSize,
             selected: selected,
           ),
           title: LayoutBuilder(
             builder: (context, constraints) {
               final scale = MediaQuery.textScalerOf(context).scale(12) / 12;
-              final showId = duplicateName && constraints.maxWidth >= 108 * scale;
-              final showPingBadge = constraints.maxWidth >= (showId ? 182 : 108) * scale;
+              final showId =
+                  duplicateName && constraints.maxWidth >= 108 * scale;
               return Row(
                 children: [
                   Expanded(
@@ -2418,87 +2420,99 @@ class _ProfileCard extends StatelessWidget {
                       ),
                     ),
                   ],
-                  if (showPingBadge) const SizedBox(width: 6),
-                  ClipRect(
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxWidth: constraints.maxWidth,
-                      ),
-                      child: AnimatedSize(
-                        duration: OrexMotion.duration(
-                          context,
-                          OrexMotion.compact,
-                        ),
-                        curve: OrexMotion.curve,
-                        alignment: Alignment.centerRight,
-                        child: showPingBadge
-                            ? _PingBadge(
-                                latencyMs: latencyMs,
-                                onTap: onRefreshPing,
-                              )
-                            : const SizedBox.shrink(),
-                      ),
-                    ),
-                  ),
                 ],
               );
             },
           ),
-          subtitle: Text(
-            [
-              if (!context.hideAddresses) profile.endpoint,
-              profile.protocol,
-              profile.transportLabel,
-            ].join(' · '),
-            textDirection: TextDirection.ltr,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.bodySmall,
+          subtitle: LayoutBuilder(builder: _subtitle),
+          trailing: LayoutBuilder(
+            builder: (context, constraints) {
+              // Reserve the avatar, both ListTile gaps and the menu target.
+              final available = constraints.maxWidth -
+                  avatarSize -
+                  2 * titleGap -
+                  kMinInteractiveDimension;
+              final scale = MediaQuery.textScalerOf(context).scale(12) / 12;
+              final showPing = available >= (duplicateName ? 182 : 108) * scale;
+              return Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (showPing)
+                    _PingBadge(latencyMs: latencyMs, onTap: onRefreshPing),
+                  _menu(),
+                ],
+              );
+            },
           ),
-          trailing: selectionMode
-              ? Checkbox(
-                  value: multiSelected,
-                  onChanged: (_) => onSelect(),
-                )
-              : PopupMenuButton<String>(
-                      onSelected: (value) {
-                        if (value == 'edit') onEdit();
-                        if (value == 'ping') onRefreshPing?.call();
-                        if (value == 'export') onExport();
-                        if (value == 'group') onGroup?.call();
-                        if (value == 'delete') onDelete();
-                      },
-                      itemBuilder: (context) => [
-                        PopupMenuItem(
-                          value: 'edit',
-                          child: Text('Edit'.tr),
-                        ),
-                        PopupMenuItem(
-                          value: 'ping',
-                          enabled: onRefreshPing != null,
-                          child: Text('Check ping'.tr),
-                        ),
-                        PopupMenuItem(
-                          value: 'export',
-                          child: Text('Export Xray JSON'.tr),
-                        ),
-                        if (onGroup != null)
-                          PopupMenuItem(
-                            value: 'group',
-                            child: Text('Group…'.tr),
-                          ),
-                        const PopupMenuDivider(),
-                        PopupMenuItem(
-                          value: 'delete',
-                          child: Text('Delete'.tr),
-                        ),
-                      ],
-                    ),
         ),
       ),
     );
     return card;
   }
+
+  Widget _subtitle(BuildContext context, BoxConstraints constraints) {
+    final protocol = '${profile.protocol} · ${profile.transportLabel}';
+    final style = Theme.of(context).textTheme.bodySmall;
+    var label = protocol;
+    if (!context.hideAddresses) {
+      final full = '${profile.endpoint} · $protocol';
+      final width = TextPainter.computeWidth(
+        text: TextSpan(
+            text: full, style: DefaultTextStyle.of(context).style.merge(style)),
+        textDirection: TextDirection.ltr,
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      );
+      if (width <= constraints.maxWidth) label = full;
+    }
+    return Text(
+      label,
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: style,
+    );
+  }
+
+  Widget _menu() => selectionMode
+      ? Checkbox(
+          value: multiSelected,
+          onChanged: (_) => onSelect(),
+        )
+      : PopupMenuButton<String>(
+          onSelected: (value) {
+            if (value == 'edit') onEdit();
+            if (value == 'ping') onRefreshPing?.call();
+            if (value == 'export') onExport();
+            if (value == 'group') onGroup?.call();
+            if (value == 'delete') onDelete();
+          },
+          itemBuilder: (context) => [
+            PopupMenuItem(
+              value: 'edit',
+              child: Text('Edit'.tr),
+            ),
+            PopupMenuItem(
+              value: 'ping',
+              enabled: onRefreshPing != null,
+              child: Text('Check ping'.tr),
+            ),
+            PopupMenuItem(
+              value: 'export',
+              child: Text('Export Xray JSON'.tr),
+            ),
+            if (onGroup != null)
+              PopupMenuItem(
+                value: 'group',
+                child: Text('Group…'.tr),
+              ),
+            const PopupMenuDivider(),
+            PopupMenuItem(
+              value: 'delete',
+              child: Text('Delete'.tr),
+            ),
+          ],
+        );
 }
 
 class _PingBadge extends StatelessWidget {
