@@ -37,8 +37,6 @@ class GeoDataScreen extends StatelessWidget {
             icon: Icons.travel_explore_rounded,
           ),
           const SizedBox(height: 22),
-          GeoRulesEditor(controller: controller, settings: settings),
-          const SizedBox(height: 16),
           SettingsSection(
             title: 'Status'.tr,
             subtitle: 'You can update the official build or supply your own .dat files.'.tr,
@@ -74,6 +72,8 @@ class GeoDataScreen extends StatelessWidget {
               ),
             ],
           ),
+          const SizedBox(height: 16),
+          GeoRulesEditor(controller: controller, settings: settings),
           const SizedBox(height: 16),
           SettingsSection(
             title: 'Updates'.tr,

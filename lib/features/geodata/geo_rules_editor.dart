@@ -148,30 +148,36 @@ class _GeoRulesEditorState extends State<GeoRulesEditor> {
     return rule.name.isEmpty ? shown : '${_actionName(rule.action)} · $shown';
   }
 
-  Widget _row(
-      BuildContext context, int index, List<GeoRule> rules, bool narrow) {
+  Widget _row(BuildContext context, int index, List<GeoRule> rules) {
     final rule = rules[index];
     final title = _title(context, rule);
+    final desktop = switch (Theme.of(context).platform) {
+      TargetPlatform.windows ||
+      TargetPlatform.linux ||
+      TargetPlatform.macOS =>
+        true,
+      _ => false,
+    };
+    final icon = Icon(
+      switch (rule.action) {
+        GeoAction.block => Icons.block_rounded,
+        GeoAction.direct => Icons.call_split_rounded,
+        GeoAction.proxy => Icons.shield_rounded,
+      },
+      color: OrexPalette.of(context).accent,
+    );
     final tile = ListTile(
-      key: narrow ? null : ObjectKey(rule),
+      key: desktop ? ObjectKey(rule) : null,
       minTileHeight: _rowHeight(context),
       minVerticalPadding: 3,
-      contentPadding:
-          EdgeInsetsDirectional.only(start: narrow ? 16 : 4, end: 4),
-      horizontalTitleGap: 6,
-      leading: narrow
-          ? null
-          : ReorderableDragStartListener(
+      contentPadding: const EdgeInsetsDirectional.only(start: 16, end: 4),
+      leading: desktop
+          ? ReorderableDragStartListener(
               enabled: !_saving,
               index: index,
-              child: const MouseRegion(
-                cursor: SystemMouseCursors.grab,
-                child: SizedBox(
-                    width: 36,
-                    height: 48,
-                    child: Icon(Icons.drag_indicator_rounded)),
-              ),
-            ),
+              child: MouseRegion(cursor: SystemMouseCursors.grab, child: icon),
+            )
+          : icon,
       title: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -213,7 +219,7 @@ class _GeoRulesEditorState extends State<GeoRulesEditor> {
         ),
       ]),
     );
-    if (!narrow) return tile;
+    if (desktop) return tile;
     return ReorderableDelayedDragStartListener(
       key: ObjectKey(rule),
       enabled: !_saving,
@@ -228,66 +234,59 @@ class _GeoRulesEditorState extends State<GeoRulesEditor> {
     final ordered = settings.editableRules;
     final rules = [for (final slot in _filterSlots(ordered)) ordered[slot]];
     final enabled = settings.geoRoutingEnabled;
-    return LayoutBuilder(builder: (context, constraints) {
-      final narrow = constraints.maxWidth < 420;
-      return SettingsSection(
-        title: 'Routing by GeoData'.tr,
-        subtitle: 'Rules apply top to bottom on the next connection.'.tr,
-        children: [
-          SwitchListTile(
-            secondary: narrow
-                ? null
-                : Icon(Icons.alt_route_rounded,
-                    color: OrexPalette.of(context).accent),
-            title: Text('Use GeoData in routes'.tr),
-            subtitle: Text('The first matching rule wins.'.tr),
-            value: enabled,
-            onChanged: settings.setGeoRoutingEnabled,
+    return SettingsSection(
+      title: 'Routing by GeoData'.tr,
+      subtitle: 'Rules apply top to bottom on the next connection.'.tr,
+      children: [
+        SwitchListTile(
+          secondary: Icon(Icons.alt_route_rounded,
+              color: OrexPalette.of(context).accent),
+          title: Text('Use GeoData in routes'.tr),
+          subtitle: Text('The first matching rule wins.'.tr),
+          value: enabled,
+          onChanged: settings.setGeoRoutingEnabled,
+        ),
+        if (settings.rulesDamaged)
+          ListTile(
+            leading: const Icon(Icons.warning_amber_rounded),
+            title: Text('Check your saved routing rules before connecting.'.tr),
+            trailing: TextButton(
+                onPressed: _saving ? null : () => _save(ordered),
+                child: Text('Save'.tr)),
           ),
-          if (settings.rulesDamaged)
+        if (enabled) ...[
+          const Divider(height: 1),
+          if (rules.isNotEmpty)
+            ReorderableListView.builder(
+              shrinkWrap: true,
+              primary: false,
+              physics: const NeverScrollableScrollPhysics(),
+              buildDefaultDragHandles: false,
+              itemCount: rules.length,
+              itemBuilder: (context, index) => _row(context, index, rules),
+              onReorderItem: (from, to) {
+                if (from != to && !_saving) _change(from, to - from);
+              },
+            ),
+          if (!settings.sniffingEnabled &&
+              rules.any((r) => r.field == GeoField.protocol && r.enabled))
             ListTile(
-              leading: const Icon(Icons.warning_amber_rounded),
-              title:
-                  Text('Check your saved routing rules before connecting.'.tr),
-              trailing: TextButton(
-                  onPressed: _saving ? null : () => _save(ordered),
-                  child: Text('Save'.tr)),
+                leading: const Icon(Icons.warning_amber_rounded),
+                title: Text('Enable protocol sniffing in Network.'.tr)),
+          if (rules.isNotEmpty) const Divider(height: 1),
+          Semantics(
+            container: true,
+            child: ListTile(
+              minTileHeight: _rowHeight(context),
+              leading: Icon(Icons.add_rounded,
+                  color: OrexPalette.of(context).accent),
+              title: Text('Add rule'.tr),
+              onTap: _saving ? null : () => _edit(),
             ),
-          if (enabled) ...[
-            const Divider(height: 1),
-            if (rules.isNotEmpty)
-              ReorderableListView.builder(
-                shrinkWrap: true,
-                primary: false,
-                physics: const NeverScrollableScrollPhysics(),
-                buildDefaultDragHandles: false,
-                itemCount: rules.length,
-                itemBuilder: (context, index) =>
-                    _row(context, index, rules, narrow),
-                onReorderItem: (from, to) {
-                  if (from != to && !_saving) _change(from, to - from);
-                },
-              ),
-            if (!settings.sniffingEnabled &&
-                rules.any((r) => r.field == GeoField.protocol && r.enabled))
-              ListTile(
-                  leading: const Icon(Icons.warning_amber_rounded),
-                  title: Text('Enable protocol sniffing in Network.'.tr)),
-            if (rules.isNotEmpty) const Divider(height: 1),
-            Semantics(
-              container: true,
-              child: ListTile(
-                minTileHeight: _rowHeight(context),
-                leading: Icon(Icons.add_rounded,
-                    color: OrexPalette.of(context).accent),
-                title: Text('Add rule'.tr),
-                onTap: _saving ? null : () => _edit(),
-              ),
-            ),
-          ],
+          ),
         ],
-      );
-    });
+      ],
+    );
   }
 }
 

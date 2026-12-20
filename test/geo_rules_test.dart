@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orex_ray/core/geodata/geo_rule.dart';
@@ -366,6 +367,7 @@ void main() {
       ...settings.editableRules,
       GeoRule.parse(GeoField.domain, GeoAction.direct, ['.ru', '.рф', '.su'],
           name: 'Российские домены'),
+      GeoRule.parse(GeoField.domain, GeoAction.proxy, ['.org']),
     ]);
     addTearDown(() => tester.binding.setSurfaceSize(null));
     for (final (width, scale) in [(610.0, 1.0), (360.0, 1.0), (320.0, 1.2)]) {
@@ -387,7 +389,7 @@ void main() {
       ));
       await tester.pumpAndSettle();
       final centers = [
-        for (var i = 0; i < 3; i++)
+        for (var i = 0; i < 4; i++)
           tester.getCenter(find.byKey(ValueKey('filter-toggle-$i'))).dy,
       ];
       final gaps = [
@@ -395,10 +397,45 @@ void main() {
       ];
       expect(gaps, everyElement(closeTo(64 * scale, 0.1)),
           reason: 'width $width, text scale $scale');
+      expect(find.byIcon(Icons.alt_route_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.block_rounded), findsNWidgets(2));
+      expect(find.byIcon(Icons.call_split_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.shield_rounded), findsOneWidget);
       expect(find.text('Local networks directly'.tr), findsNothing);
-      expect(find.byKey(const ValueKey('filter-toggle-3')), findsNothing);
+      expect(find.byKey(const ValueKey('filter-toggle-4')), findsNothing);
       expect(find.textContaining(GeoRule.privateNetworks.first), findsNothing);
     }
+  });
+
+  testWidgets('Windows can drag a filter by its action icon in a narrow window',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final settings = await ConnectionSettingsController.load();
+    addTearDown(settings.dispose);
+    await settings.setGeoRoutingEnabled(true);
+    await tester.pumpWidget(MaterialApp(
+      theme: OrexTheme.light.copyWith(platform: TargetPlatform.windows),
+      home: Scaffold(
+        body: SizedBox(
+          width: 320,
+          child: GeoRulesEditor(controller: _LibraryData(), settings: settings),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final icons = find.byIcon(Icons.block_rounded);
+    final start = tester.getCenter(icons.last);
+    final end = tester.getCenter(icons.first);
+    final drag =
+        await tester.startGesture(start, kind: PointerDeviceKind.mouse);
+    for (var step = 1; step <= 8; step++) {
+      await drag.moveTo(Offset.lerp(start, end, step / 8)!);
+      await tester.pump(const Duration(milliseconds: 30));
+    }
+    await tester.pumpAndSettle();
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect(settings.orderedRules.first.field, GeoField.domain);
   });
 
   testWidgets('network bypass is editable independently and keeps old priority',
@@ -733,7 +770,12 @@ void main() {
       await tester.pumpAndSettle();
       final toggle = find.text('Use GeoData in routes'.tr);
       expect(find.text('Add rule'.tr), findsNothing);
-      await tester.ensureVisible(toggle);
+      final first =
+          tester.widget<SettingsSection>(find.byType(SettingsSection).first);
+      expect(first.title, 'Status'.tr);
+      await tester.scrollUntilVisible(toggle, 150,
+          scrollable: find.byType(Scrollable).first);
+      await tester.pumpAndSettle();
       await tester.tap(toggle);
       await tester.pumpAndSettle();
       final add = find.text('Add rule'.tr);
