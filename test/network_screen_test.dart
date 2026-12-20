@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:orex_ray/core/geodata/geodata_controller.dart';
 import 'package:orex_ray/core/settings/connection_settings_controller.dart';
 import 'package:orex_ray/features/network/network_screen.dart';
 import 'package:orex_ray/shared/theme/orex_theme.dart';
@@ -91,10 +92,12 @@ Future<ConnectionSettingsController> _pumpNetworkScreen(
   await tester.pumpWidget(
     MaterialApp(
       theme: OrexTheme.dark,
-      home: NetworkScreen(settings: settings),
+      home: NetworkScreen(settings: settings, geoData: _NetworkData()),
     ),
   );
   await tester.pump();
 
   return settings;
 }
+
+class _NetworkData extends Fake implements GeoDataController {}

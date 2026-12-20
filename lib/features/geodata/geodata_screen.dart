@@ -2,6 +2,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/geodata/geodata_controller.dart';
+import '../../core/geodata/geo_rule.dart';
 import '../../core/settings/connection_settings_controller.dart';
 import '../../shared/theme/glass.dart';
 import '../../shared/theme/orex_theme.dart';
@@ -11,6 +12,7 @@ import '../../shared/widgets/orex_notice.dart';
 import '../../shared/widgets/orex_dropdown.dart';
 import '../../shared/widgets/settings_section.dart';
 import '../../shared/l10n/orex_l10n.dart';
+import 'geo_rules_editor.dart';
 
 class GeoDataScreen extends StatelessWidget {
   const GeoDataScreen({
@@ -35,6 +37,8 @@ class GeoDataScreen extends StatelessWidget {
             icon: Icons.travel_explore_rounded,
           ),
           const SizedBox(height: 22),
+          GeoRulesEditor(controller: controller, settings: settings),
+          const SizedBox(height: 16),
           SettingsSection(
             title: 'Status'.tr,
             subtitle: 'You can update the official build or supply your own .dat files.'.tr,
@@ -53,73 +57,19 @@ class GeoDataScreen extends StatelessWidget {
               ],
               const Divider(height: 1),
               ListTile(
+                leading: Icon(Icons.note_add_outlined, color: OrexPalette.of(context).accent),
+                title: Text('Add a .dat file'.tr),
+                subtitle: const Text('geoip_RU.dat · geosite_RU.dat', textDirection: TextDirection.ltr),
+                onTap: controller.updating ? null : () => _importAsset(context, null),
+              ),
+              const Divider(height: 1),
+              ListTile(
                 leading: Icon(Icons.folder_open_rounded, color: OrexPalette.of(context).accent),
                 title: Text('Data directory'.tr),
                 subtitle: Text(
                   controller.directoryPath,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          SettingsSection(
-            title: 'Routing by GeoData'.tr,
-            subtitle: 'Rules apply top to bottom on the next connection.'.tr,
-            children: [
-              SwitchListTile(
-                secondary: Icon(Icons.alt_route_rounded, color: OrexPalette.of(context).accent),
-                title: Text('Use GeoData in routes'.tr),
-                subtitle: Text(
-                  'Adds geoip:… and geosite:… rules to the Xray config'.tr,
-                ),
-                value: settings.geoRoutingEnabled,
-                onChanged: settings.setGeoRoutingEnabled,
-              ),
-              const Divider(height: 1),
-              _RuleTile(
-                icon: Icons.block_rounded,
-                title: 'Block'.tr,
-                value: settings.geoBlockRulesText,
-                example: 'geosite:category-ads-all',
-                enabled: settings.geoRoutingEnabled,
-                onEdit: () => _editRules(
-                  context,
-                  title: 'Block'.tr,
-                  current: settings.geoBlockRulesText,
-                  hint: 'geosite:category-ads-all',
-                  onSave: settings.setGeoBlockRules,
-                ),
-              ),
-              const Divider(height: 1),
-              _RuleTile(
-                icon: Icons.call_split_rounded,
-                title: 'Direct'.tr,
-                value: settings.geoDirectRulesText,
-                example: 'geoip:private, geosite:ru',
-                enabled: settings.geoRoutingEnabled,
-                onEdit: () => _editRules(
-                  context,
-                  title: 'Direct'.tr,
-                  current: settings.geoDirectRulesText,
-                  hint: 'geoip:private, geosite:ru',
-                  onSave: settings.setGeoDirectRules,
-                ),
-              ),
-              const Divider(height: 1),
-              _RuleTile(
-                icon: Icons.shield_rounded,
-                title: 'Via proxy'.tr,
-                value: settings.geoProxyRulesText,
-                example: 'geosite:google, geoip:telegram',
-                enabled: settings.geoRoutingEnabled,
-                onEdit: () => _editRules(
-                  context,
-                  title: 'Via proxy'.tr,
-                  current: settings.geoProxyRulesText,
-                  hint: 'geosite:google, geoip:telegram',
-                  onSave: settings.setGeoProxyRules,
                 ),
               ),
             ],
@@ -208,13 +158,37 @@ class GeoDataScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _importAsset(BuildContext context, String targetFileName) async {
+  Future<void> _importAsset(BuildContext context, String? targetFileName) async {
     final file = await openFile(
       acceptedTypeGroups: const [
         XTypeGroup(label: 'Xray GeoData', extensions: ['dat']),
       ],
     );
-    if (file == null) return;
+    if (file == null || !context.mounted) return;
+    if (targetFileName == null) {
+      await showOrexEditDialog(
+        context,
+        title: 'Add a .dat file'.tr,
+        labelText: 'Name'.tr,
+        initialValue: file.name,
+        width: 440,
+        validator: (value) {
+          if (GeoRule.assetField(value.trim()) == null) {
+            return 'Use a name like geoip_RU.dat or geosite_RU.dat'.tr;
+          }
+          if (controller.assets.any((a) =>
+              a.fileName.toLowerCase() == value.trim().toLowerCase())) {
+            return 'To replace a file, select it in the list.'.tr;
+          }
+          return null;
+        },
+        onSave: (name) async {
+          await controller.importCustomAsset(name.trim(), file);
+          if (controller.error != null) throw FormatException(controller.error!);
+        },
+      );
+      return;
+    }
     await controller.importCustomAsset(targetFileName, file);
     if (!context.mounted || controller.error != null) return;
     OrexNotice.show(
@@ -255,59 +229,6 @@ class _AssetTile extends StatelessWidget {
       ),
     );
   }
-}
-
-class _RuleTile extends StatelessWidget {
-  const _RuleTile({
-    required this.icon,
-    required this.title,
-    required this.value,
-    required this.example,
-    required this.enabled,
-    required this.onEdit,
-  });
-
-  final IconData icon;
-  final String title;
-  final String value;
-  final String example;
-  final bool enabled;
-  final VoidCallback onEdit;
-
-  @override
-  Widget build(BuildContext context) {
-    final shown = value.trim().isEmpty ? 'Example: {}'.trf([example]) : value;
-    return ListTile(
-      enabled: enabled,
-      leading: Icon(icon, color: enabled ? OrexPalette.of(context).accent : null),
-      title: Text(title),
-      subtitle: Text(shown, maxLines: 2, overflow: TextOverflow.ellipsis),
-      trailing: const Icon(Icons.chevron_right_rounded),
-      mouseCursor:
-          enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
-      onTap: enabled ? onEdit : null,
-    );
-  }
-}
-
-Future<void> _editRules(
-  BuildContext context, {
-  required String title,
-  required String current,
-  required String hint,
-  required Future<void> Function(String value) onSave,
-}) {
-  return showOrexEditDialog(
-    context,
-    title: title,
-    initialValue: current,
-    width: 560,
-    minLines: 3,
-    maxLines: 8,
-    hintText: hint,
-    helperText: 'Separate rules with commas, spaces or newlines'.tr,
-    onSave: onSave,
-  );
 }
 
 String _formatBytes(int bytes) {
