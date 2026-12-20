@@ -83,9 +83,9 @@ class _FilterLibraryState extends State<FilterLibrary> {
           })
       .toList();
 
-  // A custom geoip.dat may provide only a subset of countries.
-  late final _showCommon = widget.field != GeoField.ip ||
-      !_assets.any((asset) => asset.fileName == 'geoip.dat');
+  late final _standard = _assets
+      .where((a) => a.fileName == 'geoip.dat' || a.fileName == 'geosite.dat')
+      .firstOrNull;
 
   String _key(String line) =>
       GeoRule.normalize(widget.field, line) ?? line.trim();
@@ -109,28 +109,34 @@ class _FilterLibraryState extends State<FilterLibrary> {
     ..sort((a, b) =>
         _regionTitle(a).toLowerCase().compareTo(_regionTitle(b).toLowerCase()));
 
-  late final List<_Option> _common = switch (widget.field) {
+  // Shortcuts shared by public routing profiles, not usage telemetry.
+  // Never suggest a tag missing from an installed replacement database.
+  late final List<_Option> _popular = switch (widget.field) {
     GeoField.domain => [
         _Option('geosite:category-ads-all', 'Ads'.tr),
-        for (final zone in [
-          '.app',
-          '.com',
-          '.dev',
-          '.eu',
-          '.net',
-          '.org',
-          '.su'
-        ])
-          _Option.zone(zone),
-        for (final code in _regions)
-          if (code != 'eh') ...[
-            _Option.zone(code == 'gb' ? '.uk' : '.$code', code),
-            if (code == 'ru') _Option.zone('.рф', code),
-          ],
+        const _Option('geosite:youtube', 'YouTube'),
+        const _Option('geosite:telegram', 'Telegram'),
+        const _Option('geosite:google', 'Google'),
+        const _Option('geosite:discord', 'Discord'),
+        const _Option('geosite:whatsapp', 'WhatsApp'),
+        const _Option('geosite:openai', 'OpenAI'),
+        const _Option('geosite:github', 'GitHub'),
+        const _Option('geosite:netflix', 'Netflix'),
+        const _Option('geosite:apple', 'Apple'),
+        const _Option('geosite:microsoft', 'Microsoft'),
+        const _Option('geosite:steam', 'Steam'),
       ],
     GeoField.ip => [
-        _Option('geoip:private', 'Local networks directly'.tr),
-        for (final code in _regions) _Option('geoip:$code', code, region: code),
+        _Option('geoip:private', 'Private networks'.tr),
+        const _Option('geoip:telegram', 'Telegram'),
+        const _Option('geoip:google', 'Google'),
+        const _Option('geoip:netflix', 'Netflix'),
+        const _Option('geoip:cloudflare', 'Cloudflare'),
+        const _Option('geoip:facebook', 'Facebook'),
+        const _Option('geoip:twitter', 'X (Twitter)'),
+        const _Option('geoip:cloudfront', 'Amazon CloudFront'),
+        const _Option('geoip:fastly', 'Fastly'),
+        const _Option('geoip:tor', 'Tor'),
       ],
     GeoField.protocol => [
         for (final protocol in GeoRule.protocols)
@@ -142,7 +148,26 @@ class _FilterLibraryState extends State<FilterLibrary> {
       ],
   };
 
-  late final _known = {for (final item in _common) item.value: item};
+  late final _countries = [
+    for (final code in _regions)
+      if (widget.field == GeoField.ip)
+        _Option('geoip:$code', code, region: code)
+      else if (widget.field == GeoField.domain && code != 'eh') ...[
+        _Option.zone(code == 'gb' ? '.uk' : '.$code', code),
+        if (code == 'ru') _Option.zone('.рф', code),
+      ],
+  ];
+
+  late final _zones = [
+    if (widget.field == GeoField.domain)
+      for (final zone in ['.app', '.com', '.dev', '.eu', '.net', '.org', '.su'])
+        _Option.zone(zone),
+  ];
+
+  late final _known = {
+    for (final item in [..._popular, ..._zones, ..._countries])
+      item.value: item,
+  };
 
   Future<List<_Option>> _read(GeoAssetStatus asset) async {
     final prefix = switch (asset.fileName) {
@@ -154,9 +179,10 @@ class _FilterLibraryState extends State<FilterLibrary> {
     final items = [
       for (final tag in tags)
         if (GeoRule.normalize(widget.field, '$prefix$tag') != null)
-          _Option('$prefix$tag', tag,
-              region:
-                  widget.field == GeoField.ip && regionNames.containsKey(tag)
+          _known['$prefix$tag'] ??
+              _Option('$prefix$tag', tag,
+                  region: widget.field == GeoField.ip &&
+                          regionNames.containsKey(tag)
                       ? tag
                       : null),
     ];
@@ -194,7 +220,31 @@ class _FilterLibraryState extends State<FilterLibrary> {
     );
   }
 
-  Widget _list(List<_Option> source, {Map<String, String>? saved}) {
+  Widget _countryList(List<_Option> source) {
+    final countries = source.where((item) => item.region != null).toList();
+    if (_query.isNotEmpty) return _list(countries);
+
+    // Shortcuts only. Do not infer the user's location or change rule order.
+    final first = switch (OrexL10n.instance.locale.languageCode) {
+      'pl' => 'pl',
+      'zh' => 'cn',
+      'ar' => 'ae',
+      'en' => 'us',
+      _ => 'ru',
+    };
+    final shortcuts = {first, 'ru', 'cn', 'ir', 'tr'};
+    final pinned = [
+      for (final code in shortcuts)
+        ...countries.where((row) => row.region == code),
+    ];
+    return _list([
+      ...pinned,
+      ...countries.where((row) => !shortcuts.contains(row.region)),
+    ], quickCount: pinned.length);
+  }
+
+  Widget _list(List<_Option> source,
+      {Map<String, String>? saved, int quickCount = 0}) {
     final rows = source.where((item) => item.matches(_query)).toList();
     final theme = Theme.of(context);
     if (rows.isEmpty && saved == null) {
@@ -258,6 +308,26 @@ class _FilterLibraryState extends State<FilterLibrary> {
             });
           },
         );
+        if (quickCount > 0 && (index == 0 || index == quickCount)) {
+          return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 0),
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                        index == 0 ? 'Quick access'.tr : 'Other countries'.tr,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: OrexPalette.readableText(
+                              theme.colorScheme.primary,
+                              theme.colorScheme.surface),
+                        )),
+                  ),
+                ),
+                tile,
+              ]);
+        }
         if (saved == null) return tile;
         return Row(children: [
           Expanded(child: tile),
@@ -340,14 +410,57 @@ class _FilterLibraryState extends State<FilterLibrary> {
     ], saved: saved);
   }
 
+  Widget _suggestions([List<_Option>? database]) {
+    final available = database?.map((row) => row.value).toSet();
+    final popular = [
+      for (final item in _popular)
+        if (available == null || available.contains(item.value)) item,
+    ];
+    // The initial search also finds countries and less common file tags.
+    if (_query.isEmpty) {
+      if (popular.isEmpty &&
+          _standard != null &&
+          database != null &&
+          database.isNotEmpty) {
+        return Center(
+          child: TextButton.icon(
+            icon: const Icon(Icons.storage_rounded),
+            label: Text(_standard.name),
+            onPressed: () => setState(() =>
+                _tab = _tabs.indexWhere((tab) => tab.$1 == _standard.name)),
+          ),
+        );
+      }
+      return _list(popular);
+    }
+    return _list([
+      ...popular,
+      if (database != null) ...database.where((row) => !_popular.contains(row)),
+      if (widget.field == GeoField.domain) ..._zones,
+      if (widget.field == GeoField.domain ||
+          (widget.field == GeoField.ip && database == null))
+        ..._countries,
+    ]);
+  }
+
   late final _tabs = <(String, Widget Function())>[
-    if (_showCommon)
-      ('Popular'.tr, () => _list(_common))
-    else
-      (_assets.first.name, () => _database(_assets.first)),
-    ('My values'.tr, _saved),
-    for (final asset in _assets.skip(_showCommon ? 0 : 1))
-      (asset.name, () => _database(asset)),
+    (
+      'Popular'.tr,
+      () => _standard == null
+          ? _suggestions()
+          : _database(_standard, display: _suggestions)
+    ),
+    if (widget.field == GeoField.domain || widget.field == GeoField.ip)
+      (
+        'Countries'.tr,
+        () => widget.field == GeoField.ip && _standard != null
+            ? _database(_standard, display: _countryList)
+            : _countryList(_countries)
+      ),
+    if (widget.field == GeoField.domain)
+      ('Domain zones'.tr, () => _list(_zones)),
+    for (final asset in _assets) (asset.name, () => _database(asset)),
+    ('Custom entries'.tr, _saved),
     (
       'Selected only'.tr,
       () => _list([
@@ -357,7 +470,8 @@ class _FilterLibraryState extends State<FilterLibrary> {
     ),
   ];
 
-  Widget _database(GeoAssetStatus asset) {
+  Widget _database(GeoAssetStatus asset,
+      {Widget Function(List<_Option>)? display}) {
     return FutureBuilder<List<_Option>>(
       key: ValueKey(asset.fileName),
       future: _loaded.putIfAbsent(asset.fileName, () => _read(asset)),
@@ -373,7 +487,9 @@ class _FilterLibraryState extends State<FilterLibrary> {
         if (!state.hasData) {
           return const Center(child: CircularProgressIndicator());
         }
-        return _list(state.requireData);
+        return display == null
+            ? _list(state.requireData)
+            : display(state.requireData);
       },
     );
   }
@@ -440,7 +556,11 @@ class _FilterLibraryState extends State<FilterLibrary> {
           borderRadius: BorderRadius.circular(20),
         ),
         labelPadding: const EdgeInsets.symmetric(horizontal: 12),
-        labelColor: theme.colorScheme.onSurface,
+        labelColor: OrexPalette.readableText(
+          palette.text,
+          Color.alphaBlend(
+              palette.accent.withValues(alpha: 0.20), palette.surface),
+        ),
         labelStyle: style,
         unselectedLabelStyle: theme.textTheme.labelMedium,
         unselectedLabelColor: theme.colorScheme.onSurface,

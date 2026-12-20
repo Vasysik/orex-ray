@@ -1,6 +1,8 @@
 // Partial catalog. Missing strings use the English source.
 const orexL10nAr = <String, String>{
-  'My values': 'عناصري',
+  'Custom entries': 'عناصر مخصصة',
+  'Quick access': 'وصول سريع',
+  'Other countries': 'بلدان أخرى',
   'IP ranges': 'نطاقات IP',
   'Saved ranges also apply when GeoData is off.': 'تسري النطاقات المحفوظة حتى عند تعطيل GeoData.',
   'Default ranges': 'النطاقات الافتراضية',
@@ -22,6 +24,9 @@ const orexL10nAr = <String, String>{
   'Apply ({})': 'تطبيق ({})',
   'Selected only': 'المحددة فقط',
   'Popular': 'الشائعة',
+  'Countries': 'البلدان',
+  'Domain zones': 'نطاقات المستوى الأعلى',
+  'Private networks': 'الشبكات الخاصة',
   'Filter name (optional)': 'اسم المرشح (اختياري)',
   'Filter values': 'قيم المرشح',
   'Restore default ranges': 'استعادة النطاقات الافتراضية',

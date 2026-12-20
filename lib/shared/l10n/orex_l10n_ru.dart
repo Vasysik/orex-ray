@@ -1,6 +1,8 @@
 /// Russian translations for the English source strings.
 const orexL10nRu = <String, String>{
-  'My values': 'Мои',
+  'Custom entries': 'Пользовательские',
+  'Quick access': 'Быстрый доступ',
+  'Other countries': 'Остальные страны',
   'IP ranges': 'Диапазоны IP',
   'Saved ranges also apply when GeoData is off.': 'Сохранённые диапазоны действуют и при выключенной GeoData.',
   'Default ranges': 'По умолчанию',
@@ -21,6 +23,9 @@ const orexL10nRu = <String, String>{
   'Filter library': 'Библиотека фильтров',
   'Apply ({})': 'Применить ({})',
   'Popular': 'Популярное',
+  'Countries': 'Страны',
+  'Domain zones': 'Доменные зоны',
+  'Private networks': 'Частные сети',
   'Filter name (optional)': 'Название фильтра (необязательно)',
   'Filter values': 'Значения фильтра',
   'Restore default ranges': 'Вернуть исходные диапазоны',

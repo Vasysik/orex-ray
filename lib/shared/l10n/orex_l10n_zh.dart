@@ -1,6 +1,8 @@
 // Partial catalog. Missing strings use the English source.
 const orexL10nZh = <String, String>{
-  'My values': '我的',
+  'Custom entries': '自定义条目',
+  'Quick access': '快捷访问',
+  'Other countries': '其他国家和地区',
   'IP ranges': 'IP 范围',
   'Saved ranges also apply when GeoData is off.': '关闭 GeoData 后，已保存的范围仍然有效。',
   'Default ranges': '默认范围',
@@ -22,6 +24,9 @@ const orexL10nZh = <String, String>{
   'Apply ({})': '应用（{}）',
   'Selected only': '仅显示已选项',
   'Popular': '常用',
+  'Countries': '国家和地区',
+  'Domain zones': '域名后缀',
+  'Private networks': '私有网络',
   'Filter name (optional)': '筛选名称（可选）',
   'Filter values': '筛选值',
   'Restore default ranges': '恢复默认范围',

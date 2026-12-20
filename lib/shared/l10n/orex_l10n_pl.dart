@@ -1,6 +1,8 @@
 // Partial catalog. Missing strings use the English source.
 const orexL10nPl = <String, String>{
-  'My values': 'Moje',
+  'Custom entries': 'Niestandardowe',
+  'Quick access': 'Szybki dostęp',
+  'Other countries': 'Pozostałe kraje',
   'IP ranges': 'Zakresy IP',
   'Saved ranges also apply when GeoData is off.': 'Zapisane zakresy obowiązują również po wyłączeniu GeoData.',
   'Default ranges': 'Domyślne zakresy',
@@ -22,6 +24,9 @@ const orexL10nPl = <String, String>{
   'Apply ({})': 'Zastosuj ({})',
   'Selected only': 'Tylko wybrane',
   'Popular': 'Popularne',
+  'Countries': 'Kraje',
+  'Domain zones': 'Strefy domenowe',
+  'Private networks': 'Sieci prywatne',
   'Filter name (optional)': 'Nazwa filtra (opcjonalna)',
   'Filter values': 'Wartości filtra',
   'Restore default ranges': 'Przywróć domyślne zakresy',

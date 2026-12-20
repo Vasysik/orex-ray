@@ -24,6 +24,17 @@ String _actionName(GeoAction action) => switch (action) {
       GeoAction.proxy => 'Via proxy'.tr,
     };
 
+String? _presetName(GeoRule rule) {
+  if (rule.name.isNotEmpty) return null;
+  if (rule.action == GeoAction.block && rule.values.length == 1) {
+    if (rule.values.single == 'bittorrent') return 'Block BitTorrent'.tr;
+    if (rule.values.single == 'geosite:category-ads-all') {
+      return 'Block ads'.tr;
+    }
+  }
+  return null;
+}
+
 class GeoRulesEditor extends StatefulWidget {
   const GeoRulesEditor(
       {super.key, required this.controller, required this.settings});
@@ -121,17 +132,6 @@ class _GeoRulesEditorState extends State<GeoRulesEditor> {
       }
     }
     await _save(rules);
-  }
-
-  String? _presetName(GeoRule rule) {
-    if (rule.name.isNotEmpty) return null;
-    if (rule.action == GeoAction.block && rule.values.length == 1) {
-      if (rule.values.single == 'bittorrent') return 'Block BitTorrent'.tr;
-      if (rule.values.single == 'geosite:category-ads-all') {
-        return 'Block ads'.tr;
-      }
-    }
-    return null;
   }
 
   String _title(BuildContext context, GeoRule rule) {
@@ -346,7 +346,10 @@ class _RuleDialogState extends State<_RuleDialog> {
   late GeoField _field = widget.initial?.field ?? GeoField.domain;
   late final _input =
       TextEditingController(text: widget.initial?.entries.join('\n'));
-  late final _name = TextEditingController(text: widget.initial?.name);
+  late final _automaticName =
+      widget.initial == null ? null : _presetName(widget.initial!);
+  late final _name =
+      TextEditingController(text: _automaticName ?? widget.initial?.name);
   bool get _local => _field == GeoField.localNetworks;
   final _drafts = <GeoField, String>{};
   String? _error;
@@ -376,7 +379,8 @@ class _RuleDialogState extends State<_RuleDialog> {
   void _save() {
     try {
       final rule = GeoRule.parse(_field, _action, _input.text.split('\n'),
-          name: _name.text,
+          // Keep the preset translated on subsequent language changes.
+          name: _name.text.trim() == _automaticName ? '' : _name.text,
           enabled: widget.initial?.enabled ?? true,
           applyWithoutGeoData: _local);
       for (final file in rule.externalFiles) {

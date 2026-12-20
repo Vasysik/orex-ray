@@ -25,13 +25,33 @@ class _LibraryData extends Fake implements GeoDataController {
   @override
   final assets = const [
     GeoAssetStatus(name: 'GeoIP', fileName: 'geoip.dat', installed: true),
+    GeoAssetStatus(name: 'GeoSite', fileName: 'geosite.dat', installed: true),
     GeoAssetStatus(
         name: 'geoip_RU.dat', fileName: 'geoip_RU.dat', installed: true),
   ];
 
   @override
   Future<List<String>> categories(GeoAssetStatus asset) async =>
-      asset == assets.first ? ['pl', 'private'] : ['ru'];
+      switch (asset.fileName) {
+        'geoip.dat' => ['pl', 'private', 'telegram'],
+        'geosite.dat' => ['telegram', 'youtube', 'another-tag'],
+        _ => ['ru'],
+      };
+}
+
+class _CustomDatabase extends _LibraryData {
+  @override
+  Future<List<String>> categories(GeoAssetStatus asset) async => ['pl'];
+}
+
+Future<void> selectLibraryTab(WidgetTester tester, String label) async {
+  final menu = find.byType(DropdownButton<int>);
+  if (menu.evaluate().isNotEmpty) {
+    await tester.tap(menu.last);
+    await tester.pumpAndSettle();
+  }
+  await tester.tap(find.text(label).last);
+  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -548,7 +568,9 @@ void main() {
   testWidgets(
       'library tab labels remain readable on light, dark and custom surfaces',
       (tester) async {
-    SharedPreferences.setMockInitialValues({'orex_ray_language': 'ru'});
+    // Keep the tab layout with Flutter's wide test font. Longer labels
+    // use the dropdown covered by the enlarged-text tests below.
+    SharedPreferences.setMockInitialValues({'orex_ray_language': 'en'});
     await OrexL10n.load();
     for (final theme in [
       OrexTheme.light,
@@ -570,7 +592,7 @@ void main() {
           .first);
       final indicator = tester.widget<TabBar>(find.byType(TabBar)).indicator!
           as BoxDecoration;
-      for (final tab in ['Popular'.tr, 'My values'.tr]) {
+      for (final tab in ['Popular'.tr, 'Custom entries'.tr]) {
         final surface = tab == 'Popular'.tr
             ? Color.alphaBlend(indicator.color!, material.color!)
             : material.color!;
@@ -582,6 +604,161 @@ void main() {
         expect(ratio < 1 ? 1 / ratio : ratio, greaterThanOrEqualTo(4.5));
       }
     }
+  });
+
+  testWidgets('preset names follow the locale unless explicitly renamed',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'orex_ray_language': 'ru'});
+    final language = await OrexL10n.load();
+    final settings = await ConnectionSettingsController.load();
+    addTearDown(settings.dispose);
+    await settings.setGeoRoutingEnabled(true);
+    Future<void> show() async {
+      await tester.pumpWidget(MaterialApp(
+        theme: OrexTheme.dark,
+        home: Scaffold(
+            body:
+                GeoRulesEditor(controller: _LibraryData(), settings: settings)),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    await show();
+    Future<void> tap(Finder finder) async {
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    for (final (index, key) in [(0, 'Block BitTorrent'), (1, 'Block ads')]) {
+      await tap(find.byType(PopupMenuButton<int>).at(index));
+      await tap(find.text('Edit'.tr));
+      expect(
+          tester
+              .widget<TextField>(find.byType(TextField).first)
+              .controller!
+              .text,
+          key.tr);
+      if (index == 1) {
+        await tester.enterText(find.byType(TextField).first, 'My filter');
+      }
+      await tap(find.text('Save'.tr));
+    }
+    expect(settings.orderedRules.first.name, isEmpty);
+    expect(settings.orderedRules[1].name, 'My filter');
+    await language.setLanguage('en');
+    await show();
+    expect(find.text('Block BitTorrent'), findsOneWidget);
+    await tap(find.text('My filter'));
+    expect(
+        tester.widget<TextField>(find.byType(TextField).first).controller!.text,
+        'My filter');
+    await tap(find.text('Cancel'.tr));
+  });
+
+  testWidgets(
+      'domain services, country expressions and generic zones share one selection',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'orex_ray_language': 'ru'});
+    await OrexL10n.load();
+    await tester.pumpWidget(MaterialApp(
+      theme: OrexTheme.light,
+      home: FilterLibrary(
+          field: GeoField.domain, controller: _LibraryData(), initial: ''),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('geosite:youtube'), findsOneWidget);
+    expect(find.text('geosite:google'), findsNothing);
+    expect(find.textContaining('regexp:'), findsNothing);
+    await tester.tap(find.text('YouTube'));
+    await tester.pumpAndSettle();
+    final search = find.byType(TextField);
+    await tester.enterText(search, 'another');
+    await tester.pumpAndSettle();
+    expect(find.text('geosite:another-tag'), findsOneWidget);
+    await tester.enterText(search, '');
+    await tester.pumpAndSettle();
+    await selectLibraryTab(tester, 'Countries'.tr);
+    await tester.enterText(search, 'Россия');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Россия .рф'));
+    await tester.pumpAndSettle();
+    await tester.enterText(search, '');
+    await tester.pumpAndSettle();
+    await selectLibraryTab(tester, 'Domain zones'.tr);
+    await tester.tap(find.text('.com'));
+    await tester.pumpAndSettle();
+    await selectLibraryTab(tester, 'Selected only'.tr);
+    expect(find.text('geosite:youtube'), findsOneWidget);
+    expect(find.text(r'regexp:.*\.xn--p1ai$'), findsOneWidget);
+    expect(find.text(r'regexp:.*\.com$'), findsOneWidget);
+  });
+
+  testWidgets('country and zone menus fit all locales with enlarged text',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 680));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    for (final locale in OrexL10n.supportedLocales) {
+      final code = locale.languageCode;
+      SharedPreferences.setMockInitialValues({'orex_ray_language': code});
+      await OrexL10n.load();
+      await tester.pumpWidget(MaterialApp(
+        theme: OrexTheme.dark,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(1.2)),
+          child: Directionality(
+            textDirection: code == 'ar' ? TextDirection.rtl : TextDirection.ltr,
+            child: child!,
+          ),
+        ),
+        home: FilterLibrary(
+          key: ValueKey(code),
+          field: GeoField.domain,
+          controller: _LibraryData(),
+          initial: '',
+        ),
+      ));
+      await tester.pumpAndSettle();
+      await selectLibraryTab(tester, 'Countries'.tr);
+      expect(find.text('Quick access'.tr), findsOneWidget);
+      final first = const {
+        'en': 'us',
+        'ru': 'ru',
+        'pl': 'pl',
+        'ar': 'ae',
+        'zh': 'cn'
+      }[code]!;
+      final firstTile =
+          tester.widget<CheckboxListTile>(find.byType(CheckboxListTile).first);
+      expect((firstTile.subtitle! as Text).data,
+          GeoRule.normalize(GeoField.domain, '.$first'));
+      await tester.enterText(find.byType(TextField), 'Россия');
+      await tester.pumpAndSettle();
+      expect(
+          tester.widget<Text>(find.text(r'regexp:.*\.xn--p1ai$')).textDirection,
+          TextDirection.ltr);
+      await tester.enterText(find.byType(TextField), '');
+      await tester.pumpAndSettle();
+      await selectLibraryTab(tester, 'Domain zones'.tr);
+      expect(find.text('.com'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('a country-only GeoIP file links to its available tags',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'orex_ray_language': 'ru'});
+    await OrexL10n.load();
+    await tester.pumpWidget(MaterialApp(
+      theme: OrexTheme.dark,
+      home: FilterLibrary(
+          field: GeoField.ip, controller: _CustomDatabase(), initial: ''),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('geoip:telegram'), findsNothing);
+    await tester.tap(find.widgetWithText(TextButton, 'GeoIP'));
+    await tester.pumpAndSettle();
+    expect(find.text('geoip:pl'), findsOneWidget);
   });
 
   testWidgets('one filter can mix a CIDR and categories from two files',
@@ -611,6 +788,16 @@ void main() {
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
     expect(find.text('Россия'), findsNothing);
+    expect(find.text('geoip:pl'), findsNothing);
+    expect(find.text('geoip:telegram'), findsOneWidget);
+    expect(find.text('geoip:google'), findsNothing);
+    expect(find.text('Private networks'.tr), findsOneWidget);
+    await tester.tap(find.text('Telegram'));
+    await tester.pumpAndSettle();
+    await selectLibraryTab(tester, 'Countries'.tr);
+    expect(find.text('geoip:telegram'), findsNothing);
+    expect(find.text('geoip:ru'), findsNothing);
+    expect(find.text('Quick access'.tr), findsNothing);
     expect(find.text('geoip:pl'), findsOneWidget);
     await tester.tap(find.text('Польша'));
     await tester.pumpAndSettle();
@@ -622,14 +809,18 @@ void main() {
         greaterThanOrEqualTo(kMinInteractiveDimension));
     await tester.tap(sources);
     await tester.pumpAndSettle();
+    final items = tester.widget<DropdownButton<int>>(sources).items!;
+    expect((items[items.length - 2].child as Text).data, 'Пользовательские');
+    expect((items.last.child as Text).data, 'Только выбранные');
     await tester.tap(find.text('geoip_RU.dat').last);
     await tester.pumpAndSettle();
     expect(find.text('ext:geoip_RU.dat:ru'), findsOneWidget);
     await tester.tap(find.text('Россия'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Apply ({})'.trf([3])));
+    await tester.tap(find.text('Apply ({})'.trf([4])));
     await tester.pumpAndSettle();
-    expect(result, '192.0.2.0/24\ngeoip:pl\next:geoip_RU.dat:ru');
+    expect(
+        result, '192.0.2.0/24\ngeoip:telegram\ngeoip:pl\next:geoip_RU.dat:ru');
   });
 
   testWidgets(
@@ -678,7 +869,7 @@ void main() {
       expect(find.text('Россия .ru'), findsNothing);
       final sources = find.byType(DropdownButton<int>);
       if (sources.evaluate().isNotEmpty) await tap(sources);
-      await tap(find.text('My values'.tr).last);
+      await tap(find.text('Custom entries'.tr).last);
     }
 
     await open();
