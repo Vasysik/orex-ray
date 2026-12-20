@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import '../../core/apps/app_routing_controller.dart';
 import '../../shared/theme/glass.dart';
-import '../../shared/theme/orex_theme.dart';
 import '../../shared/theme/orex_palette.dart';
 import '../../shared/widgets/orex_radio_group.dart';
 import '../../shared/widgets/settings_section.dart';
@@ -127,7 +126,7 @@ class _AppsScreenState extends State<AppsScreen> {
                     const SizedBox(height: 12),
                     GlassPanel(
                       borderRadius: 18,
-                      tint: OrexColors.danger,
+                      tint: OrexPalette.of(context).danger,
                       opacity: 0.14,
                       padding: const EdgeInsets.all(14),
                       child: Text(widget.controller.error!),
@@ -275,7 +274,7 @@ class AppListFilters extends StatelessWidget {
           ),
         ),
         labelStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: _readableText(palette.text, background),
+              color: OrexPalette.readableText(palette.text, background),
               fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
             ),
       );
@@ -323,17 +322,6 @@ class AppListFilters extends StatelessWidget {
         );
       },
     );
-  }
-
-  static Color _readableText(Color preferred, Color background) {
-    final luminance = background.computeLuminance();
-    final textLuminance =
-        Color.alphaBlend(preferred, background).computeLuminance();
-    final contrast = textLuminance > luminance
-        ? (textLuminance + 0.05) / (luminance + 0.05)
-        : (luminance + 0.05) / (textLuminance + 0.05);
-    if (contrast >= 4.5) return preferred;
-    return luminance > 0.179 ? Colors.black : Colors.white;
   }
 }
 

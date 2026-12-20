@@ -17,6 +17,7 @@ import 'package:orex_ray/features/home/tunnel_controller.dart';
 import 'package:orex_ray/shared/widgets/address_privacy.dart';
 import 'package:orex_ray/features/profiles/profiles_screen.dart';
 import 'package:orex_ray/shared/theme/orex_theme.dart';
+import 'package:orex_ray/shared/theme/orex_palette.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -1165,13 +1166,43 @@ vless://cccccccc-cccc-4ccc-8ccc-cccccccccccc@real.example:443?encryption=none&se
     expect(find.text('123 мс'), findsNothing);
     expect(find.text('600 мс'), findsNWidgets(2));
     expect(find.text('1000 мс'), findsOneWidget);
-    for (final text in tester.widgetList<Text>(find.text('600 мс'))) {
-      expect(text.style?.color, OrexColors.copper);
+    for (final theme in [
+      OrexTheme.dark,
+      OrexTheme.light,
+      OrexTheme.withColors(Brightness.light, const {
+        'surface': Color(0xfffafafa),
+        'accent': Color(0xffffd209),
+        'danger': Color(0xff9a0381),
+      }),
+    ]) {
+      await tester.pumpWidget(MaterialApp(
+        theme: theme,
+        themeAnimationDuration: Duration.zero,
+        home: ProfilesScreen(profiles: profiles, tunnel: tunnel),
+      ));
+      await tester.pump();
+      final palette = OrexPalette.of(tester.element(find.byType(ProfilesScreen)));
+      for (final (label, status) in [
+        ('600 мс', palette.accent),
+        ('1000 мс', palette.danger),
+      ]) {
+        final badges = find.text(label);
+        expect(badges, findsWidgets);
+        for (var i = 0; i < badges.evaluate().length; i++) {
+          final text = tester.widget<Text>(badges.at(i));
+          final container = tester.widget<Container>(find
+              .ancestor(of: badges.at(i), matching: find.byType(Container))
+              .first);
+          final tint = (container.decoration! as BoxDecoration).color!;
+          expect(tint, status.withValues(alpha: 0.12));
+          final background = Color.alphaBlend(tint, palette.surface);
+          final fg = Color.alphaBlend(text.style!.color!, background);
+          final ratio = (fg.computeLuminance() + 0.05) /
+              (background.computeLuminance() + 0.05);
+          expect(ratio < 1 ? 1 / ratio : ratio, greaterThanOrEqualTo(4.5));
+        }
+      }
     }
-    expect(
-      tester.widget<Text>(find.text('1000 мс')).style?.color,
-      OrexColors.danger,
-    );
     expect(tunnel.canRefreshTargetLatency(active.id), isTrue);
     expect(tunnel.canRefreshTargetLatency(inactive.id), isFalse);
     expect(tunnel.canRefreshTargetLatency(balancer.id), isFalse);

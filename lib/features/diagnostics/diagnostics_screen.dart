@@ -9,7 +9,6 @@ import '../../core/diagnostics/tunnel_diagnostics.dart';
 import '../../core/settings/connection_settings_controller.dart';
 import '../../core/tunnel/tunnel_models.dart';
 import '../../shared/theme/glass.dart';
-import '../../shared/theme/orex_theme.dart';
 import '../../shared/theme/orex_palette.dart';
 import '../../shared/widgets/address_privacy.dart';
 import '../../shared/widgets/orex_adaptive_header.dart';
@@ -169,7 +168,7 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
         if (_error != null)
           GlassPanel(
             borderRadius: 20,
-            tint: OrexColors.danger,
+            tint: OrexPalette.of(context).danger,
             opacity: 0.14,
             padding: const EdgeInsets.all(16),
             child: Text('Failed to collect diagnostics: {}'.trf([context.privateLabel(_error.toString())])),

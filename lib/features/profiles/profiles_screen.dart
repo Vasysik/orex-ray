@@ -15,7 +15,6 @@ import '../../core/profiles/xray_json_source.dart';
 import '../../core/tunnel/tunnel_models.dart';
 import '../../platform/external_url_launcher.dart';
 import '../../shared/theme/glass.dart';
-import '../../shared/theme/orex_theme.dart';
 import '../../shared/theme/orex_palette.dart';
 import '../../shared/widgets/address_privacy.dart';
 import '../../shared/widgets/egress_avatar.dart';
@@ -1570,7 +1569,7 @@ class _ProfilesHeader extends StatelessWidget {
           label: selectionScope == _ProfileSelectionScope.subscriptions
               ? 'Delete'.tr : 'Delete'.tr,
           icon: Icons.delete_outline_rounded,
-          color: OrexColors.danger,
+          color: OrexPalette.of(context).danger,
           onPressed: onDeleteSelected,
         ),
         OrexHeaderAction(
@@ -2526,14 +2525,15 @@ class _PingBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final latency = latencyMs;
-    final color = latency == null
-        ? Theme.of(context).colorScheme.onSurfaceVariant
-        : latency < 100
-            ? OrexColors.online
-            : latency < 1000
-                ? OrexPalette.of(context).accent
-                : OrexColors.danger;
+    final palette = OrexPalette.of(context);
+    final color = switch (latencyMs) {
+      null => palette.mutedText,
+      < 100 => palette.success,
+      < 1000 => palette.accent,
+      _ => palette.danger,
+    };
+    final tint = color.withValues(alpha: 0.12);
+    final background = Color.alphaBlend(tint, palette.surface);
     return InkWell(
       borderRadius: BorderRadius.circular(999),
       mouseCursor:
@@ -2542,13 +2542,16 @@ class _PingBadge extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.12),
+          color: tint,
           borderRadius: BorderRadius.circular(999),
         ),
         child: Text(
-          latency == null ? '- ms'.tr : '{} ms'.trf([latency]),
+          latencyMs == null ? '- ms'.tr : '{} ms'.trf([latencyMs]),
           style: TextStyle(
-              color: color, fontSize: 12, fontWeight: FontWeight.w600),
+            color: OrexPalette.readableText(color, background),
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
     );
@@ -3282,7 +3285,7 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (_error != null) ...[
-                Text(_error!, style: const TextStyle(color: OrexColors.danger)),
+                Text(_error!, style: TextStyle(color: OrexPalette.of(context).danger)),
                 const SizedBox(height: 10),
               ],
               _field(_name, 'Name'.tr),
@@ -3548,7 +3551,7 @@ class _BalancerDialogState extends State<_BalancerDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (_error != null) ...[
-                Text(_error!, style: const TextStyle(color: OrexColors.danger)),
+                Text(_error!, style: TextStyle(color: OrexPalette.of(context).danger)),
                 const SizedBox(height: 10),
               ],
               TextField(

@@ -5,7 +5,6 @@ import '../../core/geodata/geodata_controller.dart';
 import '../../core/geodata/geo_rule.dart';
 import '../../core/settings/connection_settings_controller.dart';
 import '../../shared/theme/glass.dart';
-import '../../shared/theme/orex_theme.dart';
 import '../../shared/theme/orex_palette.dart';
 import '../../shared/widgets/orex_edit_dialog.dart';
 import '../../shared/widgets/orex_notice.dart';
@@ -115,12 +114,12 @@ class GeoDataScreen extends StatelessWidget {
           if (controller.error != null) ...[
             GlassPanel(
               borderRadius: 18,
-              tint: OrexColors.danger,
+              tint: OrexPalette.of(context).danger,
               opacity: 0.14,
               padding: const EdgeInsets.all(14),
               child: Row(
                 children: [
-                  const Icon(Icons.error_outline_rounded, color: OrexColors.danger),
+                  Icon(Icons.error_outline_rounded, color: OrexPalette.of(context).danger),
                   const SizedBox(width: 10),
                   Expanded(child: Text(controller.error!)),
                 ],
@@ -214,7 +213,7 @@ class _AssetTile extends StatelessWidget {
     return ListTile(
       leading: Icon(
         asset.installed ? Icons.check_circle_rounded : Icons.cloud_download_outlined,
-        color: asset.installed ? OrexColors.online : OrexPalette.of(context).accent,
+        color: asset.installed ? OrexPalette.of(context).success : OrexPalette.of(context).accent,
       ),
       title: Text(asset.name),
       subtitle: Text(

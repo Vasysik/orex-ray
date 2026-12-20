@@ -73,6 +73,21 @@ class OrexPalette extends ThemeExtension<OrexPalette> {
         _ => throw ArgumentError.value(key, 'key', 'Unknown color role'),
       };
 
+  static Color readableText(Color preferred, Color background) {
+    final luminance = background.computeLuminance();
+    final fallback = luminance > 0.179 ? Colors.black : Colors.white;
+    // Keep the status hue where possible, including on tinted surfaces.
+    for (var step = 0; step < 10; step++) {
+      final color = step == 0
+          ? preferred
+          : Color.lerp(preferred, fallback, step / 10)!;
+      final text = Color.alphaBlend(color, background).computeLuminance();
+      final ratio = (text + 0.05) / (luminance + 0.05);
+      if (ratio >= 4.5 || ratio <= 1 / 4.5) return color;
+    }
+    return fallback;
+  }
+
   static OrexPalette of(BuildContext context) =>
       Theme.of(context).extension<OrexPalette>() ??
       resolve(Theme.of(context).brightness, const {});
