@@ -184,6 +184,27 @@ class XrayConfigBuilder {
     ];
   }
 
+  // Xray 26.4.13 accepts /0 in a routing rule but fails to match either
+  // family at runtime. Both /1 halves in one rule also fail. Emit adjacent
+  // rules with the same target, leaving saved values and TUN routes intact.
+  Iterable<List<String>> _matchGroups(GeoRule route) sync* {
+    const halves = {
+      '0.0.0.0/0': ['0.0.0.0/1', '128.0.0.0/1'],
+      '::/0': ['::/1', '8000::/1'],
+    };
+    if (route.field != GeoField.ip || !route.values.any(halves.containsKey)) {
+      yield route.values;
+      return;
+    }
+    final other = route.values.where((v) => !halves.containsKey(v)).toList();
+    if (other.isNotEmpty) yield other;
+    for (final value in route.values) {
+      for (final cidr in halves[value] ?? const <String>[]) {
+        yield [cidr];
+      }
+    }
+  }
+
   String _encode(
     TunnelTarget target, {
     required List<Map<String, Object?>> inbounds,
@@ -219,14 +240,15 @@ class XrayConfigBuilder {
               'outboundTag': 'direct',
             },
         ] else if (geoRoutingEnabled && route.enabled)
-          {
-            'type': 'field',
-            route.field.name: route.values,
-            if (route.action == GeoAction.proxy)
-              ...routeToTarget
-            else
-              'outboundTag': route.action.name,
-          },
+          for (final values in _matchGroups(route))
+            {
+              'type': 'field',
+              route.field.name: values,
+              if (route.action == GeoAction.proxy)
+                ...routeToTarget
+              else
+                'outboundTag': route.action.name,
+            },
       {
         'type': 'field',
         'network': 'tcp,udp',

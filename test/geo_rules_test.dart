@@ -167,19 +167,50 @@ void main() {
           orderedRules: rules, geoRoutingEnabled: true),
     ]) {
       final routes = jsonDecode(config)['routing']['rules'] as List;
-      expect(routes.take(2), [
-        {
-          'type': 'field',
-          'ip': ['::/0'],
-          'outboundTag': 'block'
-        },
-        {
-          'type': 'field',
-          'ip': ['0.0.0.0/0'],
-          'outboundTag': 'proxy'
-        },
+      expect(routes.take(4), [
+        for (final cidr in ['::/1', '8000::/1'])
+          {
+            'type': 'field',
+            'ip': [cidr],
+            'outboundTag': 'block'
+          },
+        for (final cidr in ['0.0.0.0/1', '128.0.0.0/1'])
+          {
+            'type': 'field',
+            'ip': [cidr],
+            'outboundTag': 'proxy'
+          },
       ]);
     }
+    expect(rules.first.values, ['::/0']);
+    expect(rules.last.values, ['0.0.0.0/0']);
+  });
+
+  test('family shortcuts preserve other values, priority and disabled rules',
+      () {
+    final rules = [
+      GeoRule.parse(GeoField.ip, GeoAction.block, ['geoip:private']),
+      GeoRule.parse(GeoField.ip, GeoAction.direct, [
+        '0.0.0.0/0',
+        'geoip:ru',
+        'ext:geoip_RU.dat:ru',
+        '::/0',
+      ]),
+      GeoRule.parse(GeoField.ip, GeoAction.block, ['::/0'], enabled: false),
+      GeoRule.parse(GeoField.domain, GeoAction.block, ['example.org']),
+    ];
+    final config = builder.buildLocalProxy(target,
+        orderedRules: rules, geoRoutingEnabled: true);
+    final routes = jsonDecode(config)['routing']['rules'] as List;
+    expect(routes, hasLength(8));
+    expect(routes.first['ip'], ['geoip:private']);
+    expect(routes[1]['ip'], ['geoip:ru', 'ext:geoip_RU.dat:ru']);
+    expect(routes.skip(1).take(5).map((r) => r['outboundTag']),
+        everyElement('direct'));
+    expect(routes[6]['domain'], ['domain:example.org']);
+    expect(routes.last['network'], 'tcp,udp');
+    final disabled = builder.buildLocalProxy(target, orderedRules: rules);
+    expect(jsonDecode(disabled)['routing']['rules'], hasLength(1));
   });
 
   final example = [
