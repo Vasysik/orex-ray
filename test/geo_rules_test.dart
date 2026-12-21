@@ -12,6 +12,7 @@ import 'package:orex_ray/core/profiles/proxy_link_parser.dart';
 import 'package:orex_ray/core/settings/connection_settings_controller.dart';
 import 'package:orex_ray/core/tunnel/tunnel_models.dart';
 import 'package:orex_ray/core/xray/xray_config_builder.dart';
+import 'package:orex_ray/features/geodata/filter_catalog.dart';
 import 'package:orex_ray/features/geodata/filter_library.dart';
 import 'package:orex_ray/features/geodata/geo_rules_editor.dart';
 import 'package:orex_ray/features/geodata/geodata_screen.dart';
@@ -31,6 +32,9 @@ class _LibraryData extends Fake implements GeoDataController {
   ];
 
   @override
+  Map<String, String> libraryValues(GeoField field) => const {};
+
+  @override
   Future<List<String>> categories(GeoAssetStatus asset) async =>
       switch (asset.fileName) {
         'geoip.dat' => ['pl', 'private', 'telegram'],
@@ -42,6 +46,14 @@ class _LibraryData extends Fake implements GeoDataController {
 class _CustomDatabase extends _LibraryData {
   @override
   Future<List<String>> categories(GeoAssetStatus asset) async => ['pl'];
+}
+
+class _BrokenExtra extends _LibraryData {
+  @override
+  Future<List<String>> categories(GeoAssetStatus asset) async {
+    if (asset.fileName == 'geoip_RU.dat') throw const FormatException();
+    return super.categories(asset);
+  }
 }
 
 Future<void> selectLibraryTab(WidgetTester tester, String label) async {
@@ -60,6 +72,116 @@ void main() {
     const ProxyLinkParser().parse('socks5://example.test:1080'),
   );
   const builder = XrayConfigBuilder();
+  test('Popular ranks all matching sources without duplicates or telemetry',
+      () async {
+    final catalog = FilterCatalog(GeoField.ip, _LibraryData(), [
+      GeoRule.parse(GeoField.ip, GeoAction.direct, ['geoip:pl']),
+      GeoRule.parse(
+          GeoField.ip, GeoAction.proxy, ['ext:geoip_RU.dat:ru', 'geoip:pl']),
+      GeoRule.parse(GeoField.ip, GeoAction.block, ['geoip:private'],
+          enabled: false),
+    ]);
+    await catalog.load(saved: {
+      'geoip:telegram': 'Duplicate',
+      '2001:db8::/32': 'Example',
+    });
+    final values = catalog.popular.map((e) => e.value).toList();
+    expect(
+        values.take(3), ['geoip:pl', 'ext:geoip_RU.dat:ru', 'geoip:private']);
+    expect(
+        values,
+        unorderedEquals([
+          'geoip:private',
+          'geoip:telegram',
+          'geoip:pl',
+          'ext:geoip_RU.dat:ru',
+          '0.0.0.0/0',
+          '::/0',
+          '2001:db8::/32',
+        ]));
+    expect(catalog.countries.map((row) => row.value),
+        ['geoip:pl', 'ext:geoip_RU.dat:ru']);
+    catalog.includeSaved(const {});
+    expect(catalog.popular.any((row) => row.value == '2001:db8::/32'), isFalse);
+    final broken = FilterCatalog(GeoField.ip, _BrokenExtra(), []);
+    await broken.load();
+    expect(broken.unavailable.single.fileName, 'geoip_RU.dat');
+    expect(broken.popular.map((row) => row.value), contains('geoip:pl'));
+  });
+
+  test('domain catalog includes rare services and country zones before search',
+      () async {
+    final domain = FilterCatalog(GeoField.domain, _LibraryData(), [
+      GeoRule.parse(GeoField.domain, GeoAction.direct, ['.su']),
+    ]);
+    await domain.load();
+    final values = domain.popular.map((row) => row.value);
+    expect(values.first, r'regexp:.*\.su$');
+    expect(domain.countries.take(3).map((row) => row.title),
+        ['.ru', '.рф', '.su']);
+    expect(
+        values,
+        containsAll([
+          'geosite:another-tag',
+          'geosite:youtube',
+          r'regexp:.*\.su$',
+          r'regexp:.*\.pl$',
+          r'regexp:.*\.com$'
+        ]));
+    expect(values.toSet(), hasLength(values.length));
+    expect(
+        domain.countries.where((row) => row.region == 'ru').map((e) => e.title),
+        ['.ru', '.рф', '.su']);
+    expect(
+        FilterOption('geosite:category-bank-ru', 'category-bank-ru',
+                tag: 'category-bank-ru')
+            .matches('россия'),
+        isTrue);
+    expect(
+        FilterOption('geosite:category-ir', 'category-ir', tag: 'category-ir')
+            .matches('iran'),
+        isTrue);
+    for (final field in [GeoField.protocol, GeoField.localNetworks]) {
+      final catalog = FilterCatalog(field, _LibraryData(), []);
+      await catalog.load();
+      expect(
+          catalog.popular.map((row) => row.value),
+          field == GeoField.protocol
+              ? GeoRule.protocols
+              : GeoRule.privateNetworks);
+    }
+  });
+
+  test('IPv4 and IPv6 match independent destination ranges on all platforms',
+      () {
+    final rules = [
+      GeoRule.parse(GeoField.ip, GeoAction.block, ['::/0']),
+      GeoRule.parse(GeoField.ip, GeoAction.proxy, ['0.0.0.0/0']),
+    ];
+    for (final config in [
+      builder.buildAndroidTun(target,
+          orderedRules: rules, geoRoutingEnabled: true),
+      builder.buildWindowsTun(target,
+          orderedRules: rules, geoRoutingEnabled: true),
+      builder.buildLocalProxy(target,
+          orderedRules: rules, geoRoutingEnabled: true),
+    ]) {
+      final routes = jsonDecode(config)['routing']['rules'] as List;
+      expect(routes.take(2), [
+        {
+          'type': 'field',
+          'ip': ['::/0'],
+          'outboundTag': 'block'
+        },
+        {
+          'type': 'field',
+          'ip': ['0.0.0.0/0'],
+          'outboundTag': 'proxy'
+        },
+      ]);
+    }
+  });
+
   final example = [
     GeoRule.parse(GeoField.protocol, GeoAction.block, ['bittorrent']),
     GeoRule.parse(GeoField.ip, GeoAction.direct, [
@@ -670,7 +792,7 @@ void main() {
     expect(find.text('geosite:google'), findsNothing);
     expect(find.text('Россия .ru'), findsOneWidget);
     expect(find.text('Россия .рф'), findsOneWidget);
-    expect(find.text('Польша .pl'), findsNothing);
+    expect(find.text('Россия .su'), findsOneWidget);
     await tester.tap(find.text('YouTube'));
     await tester.pumpAndSettle();
     final search = find.byType(TextField);
@@ -687,9 +809,9 @@ void main() {
     await selectLibraryTab(tester, 'Countries'.tr);
     await tester.enterText(search, 'СССР');
     await tester.pumpAndSettle();
-    expect(find.text('СССР .su'), findsOneWidget);
+    expect(find.text('Россия .su'), findsOneWidget);
     expect(find.text(r'regexp:.*\.su$'), findsOneWidget);
-    await tester.tap(find.text('СССР .su'));
+    await tester.tap(find.text('Россия .su'));
     await tester.pumpAndSettle();
     await tester.enterText(search, 'Россия');
     await tester.pumpAndSettle();
@@ -734,7 +856,7 @@ void main() {
       ));
       await tester.pumpAndSettle();
       await selectLibraryTab(tester, 'Countries'.tr);
-      expect(find.text('Quick access'.tr), findsOneWidget);
+      expect(find.text('Popular'.tr), findsOneWidget);
       final first = const {
         'en': 'us',
         'ru': 'ru',
@@ -780,7 +902,7 @@ void main() {
         lessThan(tester.getTopLeft(find.text('geoip:pl')).dy));
   });
 
-  testWidgets('a country-only GeoIP file links to its available tags',
+  testWidgets('a country-only GeoIP file shows its tags without a detour',
       (tester) async {
     SharedPreferences.setMockInitialValues({'orex_ray_language': 'ru'});
     await OrexL10n.load();
@@ -791,9 +913,10 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(find.text('geoip:telegram'), findsNothing);
-    await tester.tap(find.widgetWithText(TextButton, 'GeoIP'));
-    await tester.pumpAndSettle();
     expect(find.text('geoip:pl'), findsOneWidget);
+    expect(find.text('ext:geoip_RU.dat:pl'), findsOneWidget);
+    expect(find.text('0.0.0.0/0'), findsOneWidget);
+    expect(find.text('::/0'), findsOneWidget);
   });
 
   testWidgets('one filter can mix a CIDR and categories from two files',
@@ -822,8 +945,7 @@ void main() {
     ));
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
-    expect(find.text('Россия'), findsNothing);
-    expect(find.text('geoip:pl'), findsNothing);
+    expect(find.text('ext:geoip_RU.dat:ru'), findsOneWidget);
     expect(find.text('geoip:telegram'), findsOneWidget);
     expect(find.text('geoip:google'), findsNothing);
     expect(find.text('Private networks'.tr), findsOneWidget);
@@ -832,7 +954,8 @@ void main() {
     await selectLibraryTab(tester, 'Countries'.tr);
     expect(find.text('geoip:telegram'), findsNothing);
     expect(find.text('geoip:ru'), findsNothing);
-    expect(find.text('Quick access'.tr), findsNothing);
+    expect(find.text('Популярные'), findsOneWidget);
+    expect(find.text('ext:geoip_RU.dat:ru'), findsOneWidget);
     expect(find.text('geoip:pl'), findsOneWidget);
     await tester.tap(find.text('Польша'));
     await tester.pumpAndSettle();
@@ -901,7 +1024,7 @@ void main() {
                 )),
       ));
       await tap(find.text('Open'));
-      expect(find.text('Польша .pl'), findsNothing);
+      expect(find.text('Россия .su'), findsOneWidget);
       final sources = find.byType(DropdownButton<int>);
       if (sources.evaluate().isNotEmpty) await tap(sources);
       await tap(find.text('Custom entries'.tr).last);

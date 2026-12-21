@@ -82,6 +82,7 @@ class _GeoRulesEditorState extends State<GeoRulesEditor> {
       context: context,
       builder: (_) => _RuleDialog(
         initial: slot == null ? null : rules[slot],
+        rules: rules,
         controller: widget.controller,
         sniffing: widget.settings.sniffingEnabled,
       ),
@@ -331,11 +332,13 @@ class _RuleDialog extends StatefulWidget {
   const _RuleDialog(
       {required this.initial,
       required this.controller,
-      required this.sniffing});
+      required this.sniffing,
+      this.rules = const []});
 
   final GeoRule? initial;
   final GeoDataController controller;
   final bool sniffing;
+  final List<GeoRule> rules;
 
   @override
   State<_RuleDialog> createState() => _RuleDialogState();
@@ -369,6 +372,7 @@ class _RuleDialogState extends State<_RuleDialog> {
         field: _field,
         controller: widget.controller,
         initial: _input.text,
+        rules: widget.rules,
       ),
     );
     if (!mounted || result == null) return;

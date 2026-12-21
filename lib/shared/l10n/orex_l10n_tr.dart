@@ -1,7 +1,8 @@
 // Partial catalog. Missing strings use the English source.
 const orexL10nTr = <String, String>{
   'Custom entries': 'Özel girdiler',
-  'Quick access': 'Hızlı erişim',
+  'All IPv4 addresses': 'Tüm IPv4 adresleri',
+  'All IPv6 addresses': 'Tüm IPv6 adresleri',
   'Other countries': 'Diğer ülkeler',
   'IP ranges': 'IP aralıkları',
   'Saved ranges also apply when GeoData is off.':
