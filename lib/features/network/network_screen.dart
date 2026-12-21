@@ -1,16 +1,36 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
+import '../../core/geodata/geo_rule.dart';
+import '../../core/geodata/geodata_controller.dart';
 import '../../core/settings/connection_settings_controller.dart';
 import '../../shared/theme/orex_palette.dart';
+import '../../shared/widgets/address_privacy.dart';
 import '../../shared/widgets/orex_edit_dialog.dart';
 import '../../shared/widgets/orex_radio_group.dart';
 import '../../shared/widgets/settings_section.dart';
 import '../../shared/l10n/orex_l10n.dart';
+import '../geodata/geo_rules_editor.dart';
 
 class NetworkScreen extends StatelessWidget {
-  const NetworkScreen({super.key, required this.settings});
+  const NetworkScreen({super.key, required this.settings, required this.geoData});
 
   final ConnectionSettingsController settings;
+  final GeoDataController geoData;
+
+  String get _rangeSummary {
+    if (settings.rulesDamaged) {
+      return 'Check your saved routing rules before connecting.'.tr;
+    }
+    final rule = settings.orderedRules
+        .singleWhere((rule) => rule.field == GeoField.localNetworks);
+    final label = listEquals(rule.entries, GeoRule.privateNetworks)
+        ? 'Default ranges'.tr
+        : rule.applyWithoutGeoData
+            ? 'Custom ranges'.tr
+            : 'Custom ranges with GeoData only'.tr;
+    return '$label · ${rule.entries.length}';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -49,8 +69,8 @@ class NetworkScreen extends StatelessWidget {
                         subtitle: Text(
                           preset == DnsPreset.custom &&
                                   settings.customDns.isNotEmpty
-                              ? settings.customDns
-                              : preset.description,
+                              ? context.privateAddress(settings.customDns)
+                              : context.privateLabel(preset.description),
                         ),
                       ),
                   ],
@@ -65,7 +85,7 @@ class NetworkScreen extends StatelessWidget {
                   subtitle: Text(
                     settings.customDns.isEmpty
                         ? 'Not set'.tr
-                        : settings.customDns,
+                        : context.privateAddress(settings.customDns),
                   ),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   mouseCursor: SystemMouseCursors.click,
@@ -87,6 +107,22 @@ class NetworkScreen extends StatelessWidget {
                 value: settings.bypassPrivateNetworks,
                 onChanged: settings.setBypassPrivateNetworks,
               ),
+              if (settings.bypassPrivateNetworks) ...[
+                const Divider(height: 1),
+                Semantics(
+                  container: true,
+                  child: ListTile(
+                    leading: Icon(Icons.lan_outlined,
+                        color: OrexPalette.of(context).accent),
+                    title: Text('IP ranges'.tr),
+                    subtitle: Text(_rangeSummary),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: settings.rulesDamaged
+                        ? null
+                        : () => editLocalNetworks(context, settings, geoData),
+                  ),
+                ),
+              ],
               const Divider(height: 1),
               SwitchListTile(
                 secondary: Icon(Icons.manage_search_rounded,
@@ -123,8 +159,8 @@ class NetworkScreen extends StatelessWidget {
                         subtitle: Text(
                           preset == LatencyProbePreset.custom &&
                                   settings.customLatencyProbeUrl.isNotEmpty
-                              ? settings.customLatencyProbeUrl
-                              : preset.description,
+                              ? context.privateAddress(settings.customLatencyProbeUrl)
+                              : context.privateLabel(preset.description),
                         ),
                       ),
                   ],
@@ -138,7 +174,7 @@ class NetworkScreen extends StatelessWidget {
                     color: OrexPalette.of(context).accent,
                   ),
                   title: Text('Change URL'.tr),
-                  subtitle: Text(settings.customLatencyProbeUrl),
+                  subtitle: Text(context.privateAddress(settings.customLatencyProbeUrl)),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   mouseCursor: SystemMouseCursors.click,
                   onTap: () => _editCustomLatencyProbeUrl(context, settings),

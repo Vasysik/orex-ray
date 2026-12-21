@@ -8,11 +8,15 @@ class OrexDropdown<T> extends StatelessWidget {
     required this.value,
     required this.items,
     required this.onChanged,
+    this.isExpanded = false,
+    this.selectedItemBuilder,
   });
 
   final T value;
   final List<DropdownMenuItem<T>> items;
   final ValueChanged<T?>? onChanged;
+  final bool isExpanded;
+  final DropdownButtonBuilder? selectedItemBuilder;
 
   @override
   Widget build(BuildContext context) {
@@ -20,6 +24,9 @@ class OrexDropdown<T> extends StatelessWidget {
     final palette = OrexPalette.of(context);
     return DropdownButton<T>(
       value: value,
+      isExpanded: isExpanded,
+      itemHeight: isExpanded ? null : kMinInteractiveDimension,
+      selectedItemBuilder: selectedItemBuilder,
       items: items,
       onChanged: onChanged,
       dropdownColor: palette.surface,

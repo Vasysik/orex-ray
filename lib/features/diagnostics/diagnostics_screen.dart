@@ -9,8 +9,8 @@ import '../../core/diagnostics/tunnel_diagnostics.dart';
 import '../../core/settings/connection_settings_controller.dart';
 import '../../core/tunnel/tunnel_models.dart';
 import '../../shared/theme/glass.dart';
-import '../../shared/theme/orex_theme.dart';
 import '../../shared/theme/orex_palette.dart';
+import '../../shared/widgets/address_privacy.dart';
 import '../../shared/widgets/orex_adaptive_header.dart';
 import '../../shared/widgets/orex_confirm_dialog.dart';
 import '../../shared/widgets/orex_notice.dart';
@@ -90,7 +90,7 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
       'Last ${value.logs.length} log lines:',
       ...value.logs,
     ];
-    return DiagnosticSanitizer.sanitize(lines.join('\n'));
+    return DiagnosticSanitizer.sanitize(lines.map(context.privateLabel).join('\n'));
   }
 
   Future<void> _copy() async {
@@ -168,10 +168,10 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
         if (_error != null)
           GlassPanel(
             borderRadius: 20,
-            tint: OrexColors.danger,
+            tint: OrexPalette.of(context).danger,
             opacity: 0.14,
             padding: const EdgeInsets.all(16),
-            child: Text('Failed to collect diagnostics: {}'.trf([_error])),
+            child: Text('Failed to collect diagnostics: {}'.trf([context.privateLabel(_error.toString())])),
           )
         else if (value == null)
           const Center(child: CircularProgressIndicator())
@@ -238,7 +238,7 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
                 SelectableText(
                   value.logs.isEmpty
                       ? 'The log is empty so far.'.tr
-                      : value.logs.join('\n'),
+                      : value.logs.map(context.privateLabel).join('\n'),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         fontFamily: 'monospace',
                         height: 1.35,
@@ -302,7 +302,7 @@ class _DiagnosticRow extends StatelessWidget {
     return ListTile(
       dense: true,
       title: Text(label),
-      subtitle: SelectableText(value.isEmpty ? '—' : value),
+      subtitle: SelectableText(value.isEmpty ? '—' : context.privateLabel(value)),
     );
   }
 }

@@ -522,8 +522,45 @@ The GeoData section can:
 - show the state of `geoip.dat` and `geosite.dat`;
 - update the official files;
 - verify SHA-256 before replacement;
-- import a custom `geoip.dat` or `geosite.dat`;
+- replace a standard database or add named files such as `geoip_RU.dat`
+  and `geosite_RU.dat` alongside it;
 - enable auto-update.
+
+Turn on **Use GeoData in routes** to edit filters. Ads and BitTorrent
+blocking are optional and start switched off.
+
+Use **Network → Routing → Local networks directly** to turn the bypass on
+or off. Choose **IP ranges** to edit the addresses and CIDRs. Saving there
+applies the list to Xray on the next connection, even with GeoData off.
+Earlier custom lists keep their original priority and only override the
+default ranges with GeoData on until you save them in Network.
+Windows system proxy exclusions also apply before traffic reaches Xray.
+
+Choose **Add rule**, an action (Direct, Via proxy or Block) and a match type.
+Open **Filter library** to search by country or browse installed databases.
+**Popular** includes all available entries for the match type. Values used
+in more enabled filters come first, followed by common shortcuts and then
+alphabetical results. Ranking happens locally and does not change rule order.
+Each zone shows the expression Xray will use. Save reusable entries under
+**Custom entries → Add to library**, with an optional name. Removing a library
+entry leaves saved routes intact. Tick entries, review **Selected only**
+and apply. You can also type values one per line. Save, then drag the rows or use the
+row menu to set priority. The first matching rule wins on the next connection.
+
+| Match type | Examples |
+| --- | --- |
+| Domains | `example.org` includes subdomains. Use `full:example.org` for an exact match. The `.ru`, `.su` and `.рф` shortcuts generate Xray patterns. |
+| IP / CIDR | `192.0.2.0/24`, `2001:db8::/32`, `geoip:private`, `ext:geoip_RU.dat:ru`. Use `0.0.0.0/0` for all IPv4 destinations or `::/0` for all IPv6 destinations. |
+| Protocol | `bittorrent`, `http`, `tls`, `quic`. Enable protocol sniffing under **Network**. Encrypted BitTorrent traffic may go undetected. |
+
+Enter regular expressions directly, e.g. `regexp:.*\.xn--p1ai$`. OrexRay
+handles JSON escaping. Windows uses bundled data when elevated. Run without
+administrator rights to use external files. Automatic updates only replace
+the two standard files.
+
+**Interface → Hide addresses** masks server addresses on the home screen
+and in lists. Editors, exports and copied proxy links retain the original
+values. Check custom names and system notifications before sharing a screen.
 
 Custom `.dat` files are considered trusted user input: OrexRay does not try
 to "fix" their content and passes them to Xray on the next core start.

@@ -15,8 +15,8 @@ import '../../core/profiles/xray_json_source.dart';
 import '../../core/tunnel/tunnel_models.dart';
 import '../../platform/external_url_launcher.dart';
 import '../../shared/theme/glass.dart';
-import '../../shared/theme/orex_theme.dart';
 import '../../shared/theme/orex_palette.dart';
+import '../../shared/widgets/address_privacy.dart';
 import '../../shared/widgets/egress_avatar.dart';
 import '../../shared/widgets/orex_adaptive_header.dart';
 import '../../shared/widgets/orex_choice_sheet.dart';
@@ -147,7 +147,7 @@ class ProfilesScreen extends StatelessWidget {
     if (profile == null || !context.mounted) return;
     OrexNotice.show(
       context,
-      SnackBar(content: Text('Profile "{}" imported'.trf([profile.name]))),
+      SnackBar(content: Text('Profile "{}" imported'.trf([context.privateLabel(profile.name)]))),
     );
   }
 
@@ -169,9 +169,9 @@ class ProfilesScreen extends StatelessWidget {
       SnackBar(
         content: Text(
           parts.isEmpty
-              ? 'Subscription "{}" updated'.trf([result.subscription.name])
+              ? 'Subscription "{}" updated'.trf([context.privateLabel(result.subscription.name)])
               : 'Subscription "{}": {}'.trf(
-                  [result.subscription.name, parts.join(', ')],
+                  [context.privateLabel(result.subscription.name), parts.join(', ')],
                 ),
         ),
       ),
@@ -189,7 +189,7 @@ class ProfilesScreen extends StatelessWidget {
         context,
         SnackBar(
           content: Text(
-            '"{}" updated: {} servers'.trf([result.subscription.name, result.subscription.profileIds.length]),
+            '"{}" updated: {} servers'.trf([context.privateLabel(result.subscription.name), result.subscription.profileIds.length]),
           ),
         ),
       );
@@ -197,13 +197,13 @@ class ProfilesScreen extends StatelessWidget {
       if (!context.mounted) return;
       OrexNotice.show(
         context,
-        SnackBar(content: Text(error.message.toString())),
+        SnackBar(content: Text(context.privateLabel(error.message.toString()))),
       );
     } catch (error) {
       if (!context.mounted) return;
       OrexNotice.show(
         context,
-        SnackBar(content: Text('Failed to update the subscription: {}'.trf([error]))),
+        SnackBar(content: Text('Failed to update the subscription: {}'.trf([context.privateLabel(error.toString())]))),
       );
     }
   }
@@ -217,7 +217,7 @@ class ProfilesScreen extends StatelessWidget {
       builder: (_) => OrexConfirmDialog(
         title: 'Delete subscription?'.tr,
         content: Text(
-          '"{}" and {} servers of this subscription will be deleted.'.trf([subscription.name, subscription.profileIds.length]),
+          '"{}" and {} servers of this subscription will be deleted.'.trf([context.privateLabel(subscription.name), subscription.profileIds.length]),
         ),
         confirmLabel: 'Delete'.tr,
         icon: Icons.delete_outline_rounded,
@@ -353,7 +353,7 @@ class ProfilesScreen extends StatelessWidget {
       if (!context.mounted) return;
       OrexNotice.show(
         context,
-        SnackBar(content: Text('Failed to export the profile: {}'.trf([error]))),
+        SnackBar(content: Text('Failed to export the profile: {}'.trf([context.privateLabel(error.toString())]))),
       );
     }
   }
@@ -436,7 +436,7 @@ class ProfilesScreen extends StatelessWidget {
       if (!context.mounted) return;
       OrexNotice.show(
         context,
-        SnackBar(content: Text(error.message.toString())),
+        SnackBar(content: Text(context.privateLabel(error.message.toString()))),
       );
     }
   }
@@ -450,7 +450,7 @@ class ProfilesScreen extends StatelessWidget {
       context: context,
       builder: (_) => OrexConfirmDialog(
         title: 'Delete?'.tr,
-        content: Text('"{}" will be removed from this device.'.trf([name])),
+        content: Text('"{}" will be removed from this device.'.trf([context.privateLabel(name)])),
         confirmLabel: 'Delete'.tr,
         icon: Icons.delete_outline_rounded,
       ),
@@ -837,7 +837,7 @@ class _ProfilesBodyState extends State<_ProfilesBody> {
           OrexChoiceSheetOption<String>(
             value: name,
             icon: Icons.folder_outlined,
-            title: name,
+            title: context.privateLabel(name),
           ),
         OrexChoiceSheetOption<String>(
           value: createGroup,
@@ -885,7 +885,7 @@ class _ProfilesBodyState extends State<_ProfilesBody> {
       context: context,
       builder: (_) => OrexConfirmDialog(
         title: 'Ungroup?'.tr,
-        content: Text('Profiles from the "{}" group will remain in the "Servers" section.'.trf([name])),
+        content: Text('Profiles from the "{}" group will remain in the "Servers" section.'.trf([context.privateLabel(name)])),
         confirmLabel: 'Ungroup'.tr,
         icon: Icons.folder_off_outlined,
       ),
@@ -904,7 +904,7 @@ class _ProfilesBodyState extends State<_ProfilesBody> {
       if (!context.mounted) return;
       OrexNotice.show(
         context,
-        SnackBar(content: Text('Failed to open the link: {}'.trf([error]))),
+        SnackBar(content: Text('Failed to open the link: {}'.trf([context.privateLabel(error.toString())]))),
       );
     }
   }
@@ -1032,7 +1032,7 @@ class _ProfilesBodyState extends State<_ProfilesBody> {
           );
           return Padding(
             key: ValueKey(profile.id),
-            padding: EdgeInsets.only(bottom: nested ? 4 : 12),
+            padding: EdgeInsets.only(bottom: nested ? 4 : 7),
             child: _selectingServers && allowReorder
                 ? ReorderableDelayedDragStartListener(
                     index: localIndex,
@@ -1045,7 +1045,7 @@ class _ProfilesBodyState extends State<_ProfilesBody> {
         Widget buildManualGroupHeader(_ProfileSection section) {
           final selectedCount = _selectedCountForSection(section);
           return _ProfileGroupHeader(
-            title: section.title,
+            title: context.privateLabel(section.title),
             count: section.profiles.length,
             selectedCount: selectedCount,
             selectionMode: _selectingServers,
@@ -1569,7 +1569,7 @@ class _ProfilesHeader extends StatelessWidget {
           label: selectionScope == _ProfileSelectionScope.subscriptions
               ? 'Delete'.tr : 'Delete'.tr,
           icon: Icons.delete_outline_rounded,
-          color: OrexColors.danger,
+          color: OrexPalette.of(context).danger,
           onPressed: onDeleteSelected,
         ),
         OrexHeaderAction(
@@ -1961,12 +1961,15 @@ class _SubscriptionCard extends StatelessWidget {
     final partiallySelected = selectedCount > 0 && selectedCount < count;
     final fullySelected = count > 0 && selectedCount == count;
     final userInfo = subscription.parsedUserInfo;
-    final rawNotices = subscription.notices.take(3).toList(growable: false);
+    final rawNotices = context.hideAddresses
+        ? const <String>[]
+        : subscription.notices.take(3).toList(growable: false);
+    final announcement = context.hideAddresses ? '' : subscription.announce;
     final normalizedName = subscription.name.trim().toLowerCase();
     final normalizedHost = host.trim().toLowerCase();
     final summaryItems = <String>[
       '{} servers'.trf([count]),
-      if (normalizedHost.isNotEmpty && normalizedHost != normalizedName) host,
+      if (!context.hideAddresses && normalizedHost.isNotEmpty && normalizedHost != normalizedName) host,
       if (subscription.lastUpdatedEpochMs case final updated?)
         _relativeSubscriptionUpdate(updated),
     ];
@@ -1997,7 +2000,7 @@ class _SubscriptionCard extends StatelessWidget {
                   color: OrexPalette.of(context).accent,
                 ),
                 title: Text(
-                  subscription.name,
+                  context.privateLabel(subscription.name),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -2077,7 +2080,7 @@ class _SubscriptionCard extends StatelessWidget {
                 ],
               ),
             ),
-            if (rawNotices.isNotEmpty || subscription.announce.isNotEmpty)
+            if (rawNotices.isNotEmpty || announcement.isNotEmpty)
               const Divider(height: 1, indent: 16, endIndent: 16),
             if (rawNotices.isNotEmpty)
               Padding(
@@ -2088,11 +2091,11 @@ class _SubscriptionCard extends StatelessWidget {
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
-            if (subscription.announce.isNotEmpty)
+            if (announcement.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                 child: Text(
-                  subscription.announce,
+                  announcement,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: OrexPalette.of(context).accent,
                         fontWeight: FontWeight.w600,
@@ -2363,9 +2366,11 @@ class _ProfileCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const avatarSize = 40.0;
+    const titleGap = 12.0;
     final card = RepaintBoundary(
       child: GlassPanel(
-        borderRadius: 22,
+        borderRadius: 18,
         blur: dragging ? 0 : 18,
         tint: multiSelected ? OrexPalette.of(context).accent : null,
         opacity: dragging
@@ -2374,30 +2379,32 @@ class _ProfileCard extends StatelessWidget {
                 ? 0.24
                 : 0.50,
         child: ListTile(
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 8,
-          ),
+          contentPadding: const EdgeInsetsDirectional.only(start: 14, end: 6),
+          horizontalTitleGap: titleGap,
+          minVerticalPadding: 6,
           mouseCursor: SystemMouseCursors.click,
           onTap: onSelect,
           onLongPress: onLongPress,
           leading: EgressAvatar(
             identity: identity,
+            size: avatarSize,
             selected: selected,
           ),
           title: LayoutBuilder(
             builder: (context, constraints) {
-              final showPingBadge = constraints.maxWidth >= 92;
+              final scale = MediaQuery.textScalerOf(context).scale(12) / 12;
+              final showId =
+                  duplicateName && constraints.maxWidth >= 108 * scale;
               return Row(
                 children: [
                   Expanded(
                     child: Text(
-                      profile.name,
+                      context.privateLabel(profile.name),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  if (duplicateName) ...[
+                  if (showId) ...[
                     const SizedBox(width: 8),
                     Tooltip(
                       message: 'Profile ID: {}'.trf([profile.id]),
@@ -2412,123 +2419,186 @@ class _ProfileCard extends StatelessWidget {
                       ),
                     ),
                   ],
-                  ClipRect(
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxWidth: constraints.maxWidth,
-                      ),
-                      child: AnimatedSize(
-                        duration: OrexMotion.duration(
-                          context,
-                          OrexMotion.compact,
-                        ),
-                        curve: OrexMotion.curve,
-                        alignment: Alignment.centerRight,
-                        child: showPingBadge
-                            ? _PingBadge(
-                                latencyMs: latencyMs,
-                                onTap: onRefreshPing,
-                              )
-                            : const SizedBox.shrink(),
-                      ),
-                    ),
-                  ),
                 ],
               );
             },
           ),
-          subtitle: Padding(
-            padding: const EdgeInsets.only(top: 5),
-            child: Text(
-              '${profile.endpoint}\n${profile.protocol} · ${profile.transportLabel}',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          isThreeLine: true,
-          trailing: selectionMode
-              ? Checkbox(
-                  value: multiSelected,
-                  onChanged: (_) => onSelect(),
-                )
-              : PopupMenuButton<String>(
-                      onSelected: (value) {
-                        if (value == 'edit') onEdit();
-                        if (value == 'ping') onRefreshPing?.call();
-                        if (value == 'export') onExport();
-                        if (value == 'group') onGroup?.call();
-                        if (value == 'delete') onDelete();
-                      },
-                      itemBuilder: (context) => [
-                        PopupMenuItem(
-                          value: 'edit',
-                          child: Text('Edit'.tr),
-                        ),
-                        PopupMenuItem(
-                          value: 'ping',
-                          enabled: onRefreshPing != null,
-                          child: Text('Check ping'.tr),
-                        ),
-                        PopupMenuItem(
-                          value: 'export',
-                          child: Text('Export Xray JSON'.tr),
-                        ),
-                        if (onGroup != null)
-                          PopupMenuItem(
-                            value: 'group',
-                            child: Text('Group…'.tr),
-                          ),
-                        const PopupMenuDivider(),
-                        PopupMenuItem(
-                          value: 'delete',
-                          child: Text('Delete'.tr),
-                        ),
-                      ],
+          subtitle: LayoutBuilder(builder: _subtitle),
+          trailing: LayoutBuilder(
+            builder: (context, constraints) {
+              // Reserve the avatar, both ListTile gaps and the menu target.
+              final available = constraints.maxWidth -
+                  avatarSize -
+                  2 * titleGap -
+                  kMinInteractiveDimension;
+              final scale = MediaQuery.textScalerOf(context).scale(12) / 12;
+              final showPing = available >= (duplicateName ? 182 : 108) * scale;
+              return Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (showPing)
+                    _PingBadge(
+                      latencyMs: latencyMs,
+                      onTap: onRefreshPing,
+                      expandTarget: true,
                     ),
+                  _menu(),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
     return card;
   }
+
+  Widget _subtitle(BuildContext context, BoxConstraints constraints) {
+    final protocol = '${profile.protocol} · ${profile.transportLabel}';
+    final style = Theme.of(context).textTheme.bodySmall;
+    var label = protocol;
+    if (!context.hideAddresses) {
+      final full = '${profile.endpoint} · $protocol';
+      final width = TextPainter.computeWidth(
+        text: TextSpan(
+            text: full, style: DefaultTextStyle.of(context).style.merge(style)),
+        textDirection: TextDirection.ltr,
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      );
+      if (width <= constraints.maxWidth) label = full;
+    }
+    return Text(
+      label,
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: style,
+    );
+  }
+
+  Widget _menu() => selectionMode
+      ? Checkbox(
+          value: multiSelected,
+          onChanged: (_) => onSelect(),
+        )
+      : PopupMenuButton<String>(
+          onSelected: (value) {
+            if (value == 'edit') onEdit();
+            if (value == 'ping') onRefreshPing?.call();
+            if (value == 'export') onExport();
+            if (value == 'group') onGroup?.call();
+            if (value == 'delete') onDelete();
+          },
+          itemBuilder: (context) => [
+            PopupMenuItem(
+              value: 'edit',
+              child: Text('Edit'.tr),
+            ),
+            PopupMenuItem(
+              value: 'ping',
+              enabled: onRefreshPing != null,
+              child: Text('Check ping'.tr),
+            ),
+            PopupMenuItem(
+              value: 'export',
+              child: Text('Export Xray JSON'.tr),
+            ),
+            if (onGroup != null)
+              PopupMenuItem(
+                value: 'group',
+                child: Text('Group…'.tr),
+              ),
+            const PopupMenuDivider(),
+            PopupMenuItem(
+              value: 'delete',
+              child: Text('Delete'.tr),
+            ),
+          ],
+        );
 }
 
 class _PingBadge extends StatelessWidget {
   const _PingBadge({
     required this.latencyMs,
     required this.onTap,
+    this.expandTarget = false,
   });
 
   final int? latencyMs;
   final VoidCallback? onTap;
+  final bool expandTarget;
 
   @override
   Widget build(BuildContext context) {
-    final latency = latencyMs;
-    final color = latency == null
-        ? Theme.of(context).colorScheme.onSurfaceVariant
-        : latency < 100
-            ? OrexColors.online
-            : latency < 1000
-                ? OrexPalette.of(context).accent
-                : OrexColors.danger;
-    return InkWell(
-      borderRadius: BorderRadius.circular(999),
-      mouseCursor:
-          onTap == null ? SystemMouseCursors.basic : SystemMouseCursors.click,
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(999),
-        ),
-        child: Text(
-          latency == null ? '- ms'.tr : '{} ms'.trf([latency]),
-          style: TextStyle(
-              color: color, fontSize: 12, fontWeight: FontWeight.w600),
-        ),
+    final palette = OrexPalette.of(context);
+    final color = switch (latencyMs) {
+      null => palette.mutedText,
+      < 100 => palette.success,
+      < 1000 => palette.accent,
+      _ => palette.danger,
+    };
+    final tint = color.withValues(alpha: 0.12);
+    final background = Color.alphaBlend(tint, palette.surface);
+    final style = DefaultTextStyle.of(context).style.copyWith(
+      color: OrexPalette.readableText(color, background),
+      fontSize: 12,
+      fontWeight: FontWeight.w600,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    const padding = EdgeInsets.symmetric(horizontal: 9, vertical: 4);
+    final minWidth = (latencyMs ?? 0) < 10
+        ? padding.horizontal +
+            TextPainter.computeWidth(
+              text: TextSpan(text: '{} ms'.trf([88]), style: style),
+              textDirection: Directionality.of(context),
+              textScaler: MediaQuery.textScalerOf(context),
+              maxLines: 1,
+            )
+        : 0.0;
+    final badge = Container(
+      constraints: BoxConstraints(minWidth: minWidth),
+      padding: padding,
+      decoration: BoxDecoration(
+        color: tint,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        latencyMs == null ? '- ms'.tr : '{} ms'.trf([latencyMs]),
+        textAlign: TextAlign.center,
+        maxLines: 1,
+        style: style,
       ),
     );
+    // Material adds hit padding outside the visible ink and focus outline.
+    final target = TextButton(
+      onPressed: onTap,
+      style: TextButton.styleFrom(
+        textStyle: style,
+        padding: EdgeInsets.zero,
+        minimumSize: Size.zero,
+        visualDensity: VisualDensity.standard,
+        tapTargetSize: expandTarget
+            ? MaterialTapTargetSize.padded
+            : MaterialTapTargetSize.shrinkWrap,
+        shape: const StadiumBorder(),
+      ),
+      child: badge,
+    );
+    if (onTap == null) {
+      // A disabled button lets the parent ListTile switch the active VPN.
+      // Consume the tap without advertising a focusable action.
+      return MouseRegion(
+        cursor: SystemMouseCursors.basic,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          onTap: () {},
+          child: target,
+        ),
+      );
+    }
+    return target;
   }
 }
 
@@ -2574,7 +2644,7 @@ class _BalancerCard extends StatelessWidget {
         title: Row(
           children: [
             Expanded(
-                child: Text(balancer.name,
+                child: Text(context.privateLabel(balancer.name),
                     maxLines: 1, overflow: TextOverflow.ellipsis)),
             _PingBadge(
               latencyMs: latencyMs,
@@ -2585,8 +2655,8 @@ class _BalancerCard extends StatelessWidget {
         subtitle: Text(
           '{} servers{}\n{}'.trf([
             members.length,
-            activeMemberName == null ? '' : ' · $activeMemberName',
-            members.map((e) => e.name).join(' · '),
+            activeMemberName == null ? '' : ' · ${context.privateLabel(activeMemberName!)}',
+            members.map((e) => context.privateLabel(e.name)).join(' · '),
           ]),
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
@@ -3259,7 +3329,7 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (_error != null) ...[
-                Text(_error!, style: const TextStyle(color: OrexColors.danger)),
+                Text(_error!, style: TextStyle(color: OrexPalette.of(context).danger)),
                 const SizedBox(height: 10),
               ],
               _field(_name, 'Name'.tr),
@@ -3525,7 +3595,7 @@ class _BalancerDialogState extends State<_BalancerDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (_error != null) ...[
-                Text(_error!, style: const TextStyle(color: OrexColors.danger)),
+                Text(_error!, style: TextStyle(color: OrexPalette.of(context).danger)),
                 const SizedBox(height: 10),
               ],
               TextField(
@@ -3566,7 +3636,7 @@ class _BalancerDialogState extends State<_BalancerDialog> {
                   for (final profile in widget.profiles)
                     DropdownMenuItem(
                       value: BalancerProfile.fallbackProfile(profile.id),
-                      child: Text('Profile · {}'.trf([profile.name])),
+                      child: Text('Profile · {}'.trf([context.privateLabel(profile.name)])),
                     ),
                 ],
                 onChanged: (value) => setState(
@@ -3586,7 +3656,7 @@ class _BalancerDialogState extends State<_BalancerDialog> {
                     labelText: 'Latency check address'.tr,
                   ),
                   child: Text(
-                    widget.probeUrl,
+                    context.privateAddress(widget.probeUrl),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -3625,7 +3695,7 @@ class _BalancerDialogState extends State<_BalancerDialog> {
                     color: OrexPalette.of(context).accent,
                   ),
                   title: Text(
-                    group.title,
+                    context.privateLabel(group.title),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -3686,14 +3756,14 @@ class _BalancerDialogState extends State<_BalancerDialog> {
                                       });
                                     },
                               title: Text(
-                                profile.name,
+                                context.privateLabel(profile.name),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
                               subtitle: Text(
                                 inherited
-                                    ? 'Enabled via group · {}'.trf([profile.endpoint])
-                                    : '${profile.endpoint} · '
+                                    ? 'Enabled via group · {}'.trf([context.privateAddress(profile.endpoint)])
+                                    : '${context.privateAddress(profile.endpoint)} · '
                                         '${profile.latencyMs == null ? '- ms'.tr : '{} ms'.trf([profile.latencyMs])}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,

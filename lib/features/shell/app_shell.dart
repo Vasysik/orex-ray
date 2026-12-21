@@ -213,7 +213,9 @@ class _AppShellState extends State<AppShell> {
             ? AppsScreen(controller: widget.appRouting)
             : const SizedBox.shrink(),
       ),
-      BackdropGroup(child: NetworkScreen(settings: widget.settings)),
+      BackdropGroup(
+        child: NetworkScreen(settings: widget.settings, geoData: widget.geoData),
+      ),
       BackdropGroup(
         child: GeoDataScreen(controller: widget.geoData, settings: widget.settings),
       ),

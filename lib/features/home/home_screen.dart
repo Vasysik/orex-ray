@@ -6,6 +6,7 @@ import '../../shared/theme/connection_visual_status.dart';
 import '../../shared/theme/glass.dart';
 import '../../shared/theme/orex_theme.dart';
 import '../../shared/theme/orex_palette.dart';
+import '../../shared/widgets/address_privacy.dart';
 import '../../shared/widgets/egress_avatar.dart';
 import '../../shared/widgets/orex_modal_sheet_surface.dart';
 import '../../shared/widgets/orex_proxy_copy.dart';
@@ -108,7 +109,7 @@ class HomeScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 20),
                     if (snapshot.errorMessage != null) ...[
-                      _ErrorCard(message: snapshot.errorMessage!),
+                      _ErrorCard(message: context.privateLabel(snapshot.errorMessage!)),
                       const SizedBox(height: 16),
                     ],
                     _ModeSelector(tunnel: tunnel),
@@ -401,17 +402,18 @@ class _ConnectionHero extends StatelessWidget {
         ? tunnel.effectivePingStatusFor(profile)
         : PingStatus.unknown;
     final routeFailed = ConnectionVisualStatus.isRouteFailed(pingStatus);
-    final fallbackMessage = snapshot.message ??
-        (hasProfile
-            ? 'Ready to connect {}'.trf([profile.name])
-            : 'Add a profile first'.tr);
-    final secondaryText = !showStatusText && active
+    final statusMessage = !showStatusText && active
         ? routeFailed
             ? 'Connection error'.tr
             : pingStatus != PingStatus.success
                 ? 'Checking the route…'.tr
-                : fallbackMessage
-        : fallbackMessage;
+                : snapshot.message
+        : snapshot.message;
+    final showingProfileName = statusMessage == null && hasProfile;
+    final secondaryText = statusMessage ??
+        (hasProfile
+            ? 'Ready to connect {}'.trf([profile.name])
+            : 'Add a profile first'.tr);
 
     return GlassPanel(
       staticBackdrop: Theme.of(context).platform == TargetPlatform.android,
@@ -436,7 +438,9 @@ class _ConnectionHero extends StatelessWidget {
             const SizedBox(height: 6),
           ],
           Text(
-            secondaryText,
+            context.privateLabel(secondaryText),
+            maxLines: showingProfileName ? 1 : null,
+            overflow: showingProfileName ? TextOverflow.ellipsis : null,
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodySmall,
           ),
@@ -452,8 +456,10 @@ class _ConnectionHero extends StatelessWidget {
             active
                 ? _formatDuration(snapshot.stats.duration)
                 : hasProfile
-                    ? profile.endpoint
+                    ? (profile.isBalancer ? profile.endpoint : context.privateAddress(profile.endpoint))
                     : 'The squirrel has no route yet'.tr,
+            maxLines: !active && hasProfile ? 1 : null,
+            overflow: !active && hasProfile ? TextOverflow.ellipsis : null,
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.titleMedium,
           ),
@@ -851,7 +857,7 @@ class _QuickInfo extends StatelessWidget {
                                     children: [
                                       Expanded(
                                         child: Text(
-                                          profile.name,
+                                          context.privateLabel(profile.name),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: Theme.of(context)
@@ -868,8 +874,8 @@ class _QuickInfo extends StatelessWidget {
                                     snapshot.isConnected &&
                                             profile.isBalancer &&
                                             activeBalancerMember != null
-                                        ? '${profile.endpoint} · $activeBalancerMember'
-                                        : profile.endpoint,
+                                        ? '${profile.endpoint} · ${context.privateLabel(activeBalancerMember)}'
+                                        : (profile.isBalancer ? profile.endpoint : context.privateAddress(profile.endpoint)),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style:
@@ -1005,7 +1011,7 @@ class _QuickInfo extends StatelessWidget {
                         Padding(
                           padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
                           child: Text(
-                            'Current group: {}'.trf([selectedGroup.title]),
+                            'Current group: {}'.trf([sheetContext.privateLabel(selectedGroup.title)]),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: Theme.of(sheetContext).textTheme.bodySmall,
@@ -1018,7 +1024,7 @@ class _QuickInfo extends StatelessWidget {
                           dense: true,
                           leading: Icon(group.icon, color: OrexPalette.of(context).accent),
                           title: Text(
-                            group.title,
+                            sheetContext.privateLabel(group.title),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -1103,12 +1109,12 @@ class _QuickTargetTile extends StatelessWidget {
         size: 38,
       ),
       title: Text(
-        target.name,
+        context.privateLabel(target.name),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
       subtitle: Text(
-        '${target.endpoint} · ${latencyMs == null ? '- ms'.tr : '{} ms'.trf([latencyMs])}',
+        '${target.isBalancer ? target.endpoint : context.privateAddress(target.endpoint)} · ${latencyMs == null ? '- ms'.tr : '{} ms'.trf([latencyMs])}',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
@@ -1378,7 +1384,7 @@ class _ProxyAddressChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final address = '$uriScheme://127.0.0.1:$port';
     return Tooltip(
-      message: 'Copy {}'.trf([address]),
+      message: 'Copy {}'.trf([context.privateAddress(address)]),
       child: Material(
         color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.22),
         borderRadius: BorderRadius.circular(10),

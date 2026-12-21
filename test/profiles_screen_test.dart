@@ -12,9 +12,12 @@ import 'package:orex_ray/core/profiles/subscription_source.dart';
 import 'package:orex_ray/core/settings/connection_settings_controller.dart';
 import 'package:orex_ray/core/tunnel/tunnel_engine.dart';
 import 'package:orex_ray/core/tunnel/tunnel_models.dart';
+import 'package:orex_ray/features/home/home_screen.dart';
 import 'package:orex_ray/features/home/tunnel_controller.dart';
+import 'package:orex_ray/shared/widgets/address_privacy.dart';
 import 'package:orex_ray/features/profiles/profiles_screen.dart';
 import 'package:orex_ray/shared/theme/orex_theme.dart';
+import 'package:orex_ray/shared/theme/orex_palette.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -179,6 +182,184 @@ void main() {
 
     expect(find.text('Имя пользователя (необязательно)'), findsOneWidget);
     expect(find.text('Пароль (необязательно)'), findsOneWidget);
+  });
+
+  testWidgets('compact profile and private home keep the original endpoint', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final profiles = await ProfilesController.load(
+      latencyProbe: _CountingProfilesLatencyProbe(
+        const LatencyProbeResult.success(600),
+      ),
+    );
+    final settings = await ConnectionSettingsController.load(operatingSystem: 'android');
+    final profile = await profiles.importVlessLink(
+      'vless://11111111-1111-4111-8111-111111111111@192.0.2.1:443'
+      '?encryption=none&security=none&type=tcp#private.example.org',
+    );
+    await profiles.refreshLatency(profile.id);
+    final tunnel = TunnelController(
+      engine: const _ProfilesTestTunnelEngine(),
+      profiles: profiles,
+      settings: settings,
+    );
+    addTearDown(() {
+      tunnel.dispose();
+      profiles.dispose();
+      settings.dispose();
+    });
+    Future<void> show(bool hidden, Widget body) async {
+      await tester.pumpWidget(MaterialApp(
+        theme: OrexTheme.dark,
+        builder: (_, child) => AddressPrivacy(enabled: hidden, child: child!),
+        home: Scaffold(body: body),
+      ));
+      await tester.pumpAndSettle();
+    }
+    final list = ProfilesScreen(profiles: profiles, tunnel: tunnel);
+    await show(false, list);
+    final endpoint = find.text('${profile.endpoint} · ${profile.protocol} · ${profile.transportLabel}');
+    expect(endpoint, findsOneWidget);
+    expect(tester.widget<Text>(endpoint).maxLines, 1);
+    final tile = find.ancestor(of: endpoint, matching: find.byType(ListTile));
+    expect(tester.getSize(tile).height, lessThanOrEqualTo(80));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final compact = find.text('${profile.protocol} · ${profile.transportLabel}');
+    for (final width in [360.0, 790.0]) {
+      await tester.binding.setSurfaceSize(Size(width, 720));
+      await tester.pumpAndSettle();
+      final label = width == 360 ? compact : endpoint;
+      expect(label, findsOneWidget);
+      final row = find.ancestor(of: label, matching: find.byType(ListTile));
+      final menu = find.descendant(
+          of: row, matching: find.byType(PopupMenuButton<String>));
+      final ping = find.descendant(of: row, matching: find.text('600 мс'));
+      expect(tester.getCenter(ping).dy, closeTo(tester.getCenter(menu).dy, 1));
+      expect(tester.getRect(menu).left - tester.getRect(ping).right,
+          inInclusiveRange(0, 12));
+      expect(tester.getSize(menu).width, greaterThanOrEqualTo(48));
+    }
+    await show(true, list);
+    expect(find.textContaining('192.0.2.1'), findsNothing);
+    expect(find.textContaining('private.example.org'), findsNothing);
+    expect(compact, findsOneWidget);
+    await show(true, HomeScreen(tunnel:tunnel));
+    expect(find.textContaining('192.0.2.1'), findsNothing);
+    expect(find.textContaining('private.example.org'), findsNothing);
+    await show(false, list);
+    expect(endpoint, findsOneWidget);
+    expect(profiles.exportXrayJson(profileId: profile.id), contains('192.0.2.1'));
+
+    // At the same width, only the longer endpoint should be omitted.
+    final longHost = '${'long-server-name.' * 5}example.org';
+    await profiles.importVlessLink(
+      'vless://22222222-2222-4222-8222-222222222222@$longHost:443'
+      '?encryption=none&security=none&type=tcp#Long',
+    );
+    await tester.pumpAndSettle();
+    expect(endpoint, findsOneWidget);
+    expect(compact, findsOneWidget);
+    expect(find.textContaining(longHost), findsNothing);
+  });
+
+  testWidgets('long profile names keep the power button and ping target stable',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final probe = _CountingProfilesLatencyProbe(
+      const LatencyProbeResult.success(47),
+    );
+    final profiles = await ProfilesController.load(latencyProbe: probe);
+    final settings = await ConnectionSettingsController.load(
+      operatingSystem: 'android',
+    );
+    final short = await profiles.importVlessLink(
+      'vless://11111111-1111-4111-8111-111111111111@one.example:443'
+      '?encryption=none&security=none&type=tcp#Short',
+    );
+    final long = await profiles.importVlessLink(
+      'vless://22222222-2222-4222-8222-222222222222@two.example:443'
+      '?encryption=none&security=none&type=tcp#${'LongName' * 32}',
+    );
+    final tunnel = TunnelController(
+      engine: const _ProfilesTestTunnelEngine(),
+      profiles: profiles,
+      settings: settings,
+      egressRefreshPolicy: const ExitLocationRefreshPolicy.disabled(),
+    );
+    addTearDown(() {
+      tunnel.dispose();
+      profiles.dispose();
+      settings.dispose();
+      return tester.binding.setSurfaceSize(null);
+    });
+
+    Future<void> show(Widget body) async {
+      await tester.pumpWidget(MaterialApp(
+        theme: OrexTheme.dark.copyWith(platform: TargetPlatform.android),
+        home: Scaffold(body: body),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    for (final width in [360.0, 1000.0]) {
+      await tester.binding.setSurfaceSize(Size(width, 840));
+      await profiles.select(short.id);
+      await show(HomeScreen(tunnel: tunnel));
+      final button = find.bySemanticsLabel('Подключить OrexRay');
+      final before = tester.getRect(button);
+      await profiles.select(long.id);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(button), before);
+      final ready = tester.widget<Text>(find.textContaining('Готовы подключить'));
+      expect(ready.maxLines, 1);
+      expect(ready.overflow, TextOverflow.ellipsis);
+    }
+
+    await tester.binding.setSurfaceSize(const Size(360, 840));
+    await profiles.select(short.id);
+    await show(ProfilesScreen(profiles: profiles, tunnel: tunnel));
+    Finder row(String name) =>
+        find.ancestor(of: find.text(name), matching: find.byType(ListTile));
+    expect(tester.getSize(row(long.name)).height,
+        tester.getSize(row(short.name)).height);
+    final text = find.descendant(of: row(long.name), matching: find.text('- мс'));
+    final target = find.ancestor(of: text, matching: find.byType(TextButton));
+    Rect badgeBounds(Finder label) => tester.getRect(
+          find.ancestor(of: label, matching: find.byType(Container)).first,
+        );
+    final badge = badgeBounds(text);
+    final ink = find.ancestor(of: text, matching: find.byType(InkWell)).first;
+    expect(tester.getRect(ink), badge);
+    final bounds = tester.getRect(target);
+    expect(bounds.height, greaterThanOrEqualTo(kMinInteractiveDimension));
+    expect(bounds.width, greaterThanOrEqualTo(kMinInteractiveDimension));
+    expect(badge.height, lessThan(bounds.height));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(badge.center);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(ink), badge);
+    await mouse.removePointer();
+    final edge = bounds.topCenter + const Offset(0, 2);
+    expect(badge.contains(edge), isFalse);
+    final before = probe.calls;
+    await tester.tapAt(edge);
+    await tester.pumpAndSettle();
+    expect(probe.calls, before + 1);
+    expect(profiles.selectedTarget?.id, short.id);
+    Rect measured(int ms) => badgeBounds(find.descendant(
+          of: row(long.name),
+          matching: find.text('$ms мс'),
+        ));
+    expect(measured(47).width, closeTo(badge.width, 0.1));
+    probe.result = const LatencyProbeResult.success(7);
+    await profiles.refreshLatency(long.id);
+    await tester.pumpAndSettle();
+    expect(measured(7).width, closeTo(badge.width, 0.1));
+    probe.result = const LatencyProbeResult.success(147);
+    await profiles.refreshLatency(long.id);
+    await tester.pumpAndSettle();
+    expect(measured(147).width, greaterThan(badge.width));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('duplicate profile names show distinct stable IDs',
@@ -1086,17 +1267,51 @@ vless://cccccccc-cccc-4ccc-8ccc-cccccccccccc@real.example:443?encryption=none&se
     expect(find.text('123 мс'), findsNothing);
     expect(find.text('600 мс'), findsNWidgets(2));
     expect(find.text('1000 мс'), findsOneWidget);
-    for (final text in tester.widgetList<Text>(find.text('600 мс'))) {
-      expect(text.style?.color, OrexColors.copper);
+    for (final theme in [
+      OrexTheme.dark,
+      OrexTheme.light,
+      OrexTheme.withColors(Brightness.light, const {
+        'surface': Color(0xfffafafa),
+        'accent': Color(0xffffd209),
+        'danger': Color(0xff9a0381),
+      }),
+    ]) {
+      await tester.pumpWidget(MaterialApp(
+        theme: theme,
+        themeAnimationDuration: Duration.zero,
+        home: ProfilesScreen(profiles: profiles, tunnel: tunnel),
+      ));
+      await tester.pump();
+      final palette = OrexPalette.of(tester.element(find.byType(ProfilesScreen)));
+      for (final (label, status) in [
+        ('600 мс', palette.accent),
+        ('1000 мс', palette.danger),
+      ]) {
+        final badges = find.text(label);
+        expect(badges, findsWidgets);
+        for (var i = 0; i < badges.evaluate().length; i++) {
+          final text = tester.widget<Text>(badges.at(i));
+          final container = tester.widget<Container>(find
+              .ancestor(of: badges.at(i), matching: find.byType(Container))
+              .first);
+          final tint = (container.decoration! as BoxDecoration).color!;
+          expect(tint, status.withValues(alpha: 0.12));
+          final background = Color.alphaBlend(tint, palette.surface);
+          final fg = Color.alphaBlend(text.style!.color!, background);
+          final ratio = (fg.computeLuminance() + 0.05) /
+              (background.computeLuminance() + 0.05);
+          expect(ratio < 1 ? 1 / ratio : ratio, greaterThanOrEqualTo(4.5));
+        }
+      }
     }
-    expect(
-      tester.widget<Text>(find.text('1000 мс')).style?.color,
-      OrexColors.danger,
-    );
     expect(tunnel.canRefreshTargetLatency(active.id), isTrue);
     expect(tunnel.canRefreshTargetLatency(inactive.id), isFalse);
     expect(tunnel.canRefreshTargetLatency(balancer.id), isFalse);
 
+    await tester.tap(find.text('1000 мс'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(profiles.selectedTarget?.id, active.id);
+    expect(tunnel.snapshot.profile?.id, active.id);
     await tunnel.refreshProfileLatency(inactive.id);
     expect(directProbe.calls, 1);
 
@@ -1123,7 +1338,7 @@ class _ProfilesSubscriptionSource extends SubscriptionSource {
 class _CountingProfilesLatencyProbe extends LatencyProbe {
   _CountingProfilesLatencyProbe(this.result);
 
-  final LatencyProbeResult result;
+  LatencyProbeResult result;
   int calls = 0;
 
   @override

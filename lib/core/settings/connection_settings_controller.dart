@@ -1,8 +1,10 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../geodata/geo_rule.dart';
 import '../tunnel/tunnel_models.dart';
 import '../../shared/l10n/orex_l10n.dart';
 
@@ -152,6 +154,9 @@ class ConnectionSettingsController extends ChangeNotifier {
   static const _latencyProbePresetKey = 'orex_ray_latency_probe_preset_v1';
   static const _customLatencyProbeUrlKey =
       'orex_ray_custom_latency_probe_url_v1';
+  // Earlier dev builds ignore disabled flags. Keep their saved list separate.
+  static const _legacyOrderedRulesKey = 'orex_ray_ordered_routes_v2';
+  static const _orderedRulesKey = 'orex_ray_ordered_routes_v3';
   static const _geoRoutingEnabledKey = 'orex_ray_geo_routing_enabled_v1';
   static const _geoDirectRulesKey = 'orex_ray_geo_direct_rules_v1';
   static const _geoProxyRulesKey = 'orex_ray_geo_proxy_rules_v1';
@@ -193,6 +198,7 @@ class ConnectionSettingsController extends ChangeNotifier {
   String _customDns;
   LatencyProbePreset _latencyProbePreset;
   String _customLatencyProbeUrl;
+  List<GeoRule>? _orderedRules;
   bool _geoRoutingEnabled;
   String _geoDirectRules;
   String _geoProxyRules;
@@ -239,7 +245,7 @@ class ConnectionSettingsController extends ChangeNotifier {
             ? LatencyProbePreset.cloudflare
             : storedLatencyProbePreset;
 
-    return ConnectionSettingsController._(
+    final controller = ConnectionSettingsController._(
       preferences: preferences,
       supportedModes: supportedModes,
       mode: mode,
@@ -290,6 +296,20 @@ class ConnectionSettingsController extends ChangeNotifier {
       autoConnectOnStartup:
           preferences.getBool(_autoConnectOnStartupKey) ?? false,
     );
+    final storedRules = preferences.get(_orderedRulesKey) ??
+        preferences.get(_legacyOrderedRulesKey);
+    if (storedRules != null && storedRules is! String) {
+      controller._rulesDamaged = true;
+    } else if (storedRules is String) {
+      try {
+        controller._orderedRules = GeoRule.decode(storedRules);
+        controller._rulesDamaged = jsonEncode(controller._orderedRules) != storedRules;
+      } on FormatException {
+        // Leave the original data untouched and expose the last v1 settings.
+        controller._rulesDamaged = true;
+      }
+    }
+    return controller;
   }
 
   ConnectionMode get mode => _mode;
@@ -312,6 +332,40 @@ class ConnectionSettingsController extends ChangeNotifier {
         LatencyProbePreset.custom => _customLatencyProbeUrl,
       };
   Uri get latencyProbeUri => Uri.parse(latencyProbeUrl);
+  bool _rulesDamaged = false;
+  bool get rulesDamaged => _rulesDamaged;
+
+  List<GeoRule> get orderedRules => _orderedRules ?? List.unmodifiable(
+      GeoRule.legacy(block: geoBlockRules, direct: geoDirectRules, proxy: geoProxyRules));
+
+  List<GeoRule> get editableRules => !rulesDamaged && !_preferences.containsKey(_orderedRulesKey)
+      ? GeoRule.withPresets(orderedRules)
+      : orderedRules;
+
+  List<GeoRule> get connectionRules {
+    if (rulesDamaged &&
+        (geoRoutingEnabled ||
+            (bypassPrivateNetworks &&
+                orderedRules.any((rule) => rule.applyWithoutGeoData)))) {
+      throw FormatException('Check your saved routing rules before connecting.'.tr);
+    }
+    return orderedRules;
+  }
+
+  Future<void> saveOrderedRules(List<GeoRule> rules) async {
+    final encoded = jsonEncode(rules);
+    final checked = GeoRule.decode(encoded);
+    if (jsonEncode(checked) != encoded) {
+      throw FormatException('Check your saved routing rules before connecting.'.tr);
+    }
+    if (!await _preferences.setString(_orderedRulesKey, encoded)) {
+      throw StateError('Could not save routing rules'.tr);
+    }
+    _orderedRules = checked;
+    _rulesDamaged = false;
+    notifyListeners();
+  }
+
   bool get geoRoutingEnabled => _geoRoutingEnabled;
   String get geoDirectRulesText => _geoDirectRules;
   String get geoProxyRulesText => _geoProxyRules;
@@ -517,6 +571,9 @@ class ConnectionSettingsController extends ChangeNotifier {
     String value,
     void Function(String normalized) assign,
   ) async {
+    if (_orderedRules != null || _rulesDamaged) {
+      throw StateError('Cannot overwrite ordered rules with legacy settings');
+    }
     final normalized = value.trim();
     final invalid = _rawRuleTokens(normalized)
         .where((rule) => !_isGeoRule(rule))

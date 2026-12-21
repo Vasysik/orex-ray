@@ -270,6 +270,12 @@ class WindowsXrayEngine implements
       final assetDirectory = elevated
           ? install.elevatedAssetDirectory
           : install.assetDirectory;
+      if (elevated && assetDirectory.path != install.assetDirectory.path &&
+          _settings.geoRoutingEnabled &&
+          _settings.connectionRules.any((rule) =>
+              rule.enabled && rule.externalFiles.isNotEmpty)) {
+        throw StateError('External .dat files require running without administrator rights.'.tr);
+      }
       final statsApiPort = await _reserveLoopbackPort();
       final outboundInterface = mode == ConnectionMode.vpnTun
           ? await _waitForOutboundInterface()
@@ -302,9 +308,7 @@ class WindowsXrayEngine implements
             bypassPrivateNetworks: _settings.bypassPrivateNetworks,
             sniffingEnabled: _settings.sniffingEnabled,
             geoRoutingEnabled: _settings.geoRoutingEnabled,
-            geoDirectRules: _settings.geoDirectRules,
-            geoProxyRules: _settings.geoProxyRules,
-            geoBlockRules: _settings.geoBlockRules,
+            orderedRules: _settings.connectionRules,
             logLevel: _settings.logLevel,
             balancerProbeUrl: _settings.latencyProbeUrl,
             apiPort: statsApiPort,
@@ -319,9 +323,7 @@ class WindowsXrayEngine implements
             bypassPrivateNetworks: _settings.bypassPrivateNetworks,
             sniffingEnabled: _settings.sniffingEnabled,
             geoRoutingEnabled: _settings.geoRoutingEnabled,
-            geoDirectRules: _settings.geoDirectRules,
-            geoProxyRules: _settings.geoProxyRules,
-            geoBlockRules: _settings.geoBlockRules,
+            orderedRules: _settings.connectionRules,
             logLevel: _settings.logLevel,
             balancerProbeUrl: _settings.latencyProbeUrl,
             apiPort: statsApiPort,

@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'orex_l10n_ar.dart';
 import 'orex_l10n_pl.dart';
 import 'orex_l10n_ru.dart';
+import 'orex_l10n_tr.dart';
 import 'orex_l10n_zh.dart';
 
 /// English source strings are the translation keys and the fallback.
@@ -18,6 +19,7 @@ class OrexL10n extends ChangeNotifier {
     'en': (name: 'English', locale: Locale('en'), translations: {}),
     'ru': (name: 'Русский', locale: Locale('ru'), translations: orexL10nRu),
     'pl': (name: 'Polski', locale: Locale('pl'), translations: orexL10nPl),
+    'tr': (name: 'Türkçe', locale: Locale('tr'), translations: orexL10nTr),
     'zh': (
       name: '简体中文',
       locale: Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hans'),

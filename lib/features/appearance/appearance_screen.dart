@@ -302,6 +302,14 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
             value: theme.glassEnabled,
             onChanged: theme.setGlassEnabled,
           ),
+          SwitchListTile(
+            key: const ValueKey('appearance-hide-addresses'),
+            secondary: const Icon(Icons.visibility_off_outlined),
+            title: Text('Hide addresses'.tr),
+            subtitle: Text('Hide IPs and hosts. Editors and exports show original data.'.tr),
+            value: theme.hideAddresses,
+            onChanged: theme.setHideAddresses,
+          ),
           if (Platform.isAndroid || Platform.isWindows)
             SwitchListTile(
               key: const ValueKey('appearance-launcher-icon'),

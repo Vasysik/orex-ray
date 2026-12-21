@@ -54,6 +54,20 @@ void main() {
     expect(OrexL10n.instance.plural(3, 'hour'), '3 ساعات');
   });
 
+  test('Turkish locale, plural counts and fallback survive reload', () async {
+    SharedPreferences.setMockInitialValues({});
+    final language = await OrexL10n.load();
+    expect(OrexL10n.resolveSystemLocale([const Locale('tr', 'TR')]),
+        const Locale('tr'));
+    await language.setLanguage('tr');
+    final loaded = await OrexL10n.load();
+    expect(loaded.language, 'tr');
+    expect('Filter library'.tr, 'Filtre kütüphanesi');
+    expect(loaded.plural(1, 'server'), '1 sunucu');
+    expect(loaded.plural(5, 'server'), '5 sunucu');
+    expect('Untranslated'.tr, 'Untranslated');
+  });
+
   test('substitution preserves braces within arguments', () {
     expect('x {} y {}'.trf(['{}', 'B']), 'x {} y B');
   });
@@ -86,40 +100,45 @@ void main() {
     }
   });
 
-  testWidgets('Arabic home fits a narrow window and uses RTL', (tester) async {
-    SharedPreferences.setMockInitialValues({'orex_ray_language': 'ar'});
-    final l10n = await OrexL10n.load();
-    final profiles = await ProfilesController.load();
-    final settings = await ConnectionSettingsController.load(
-      operatingSystem: 'android',
-    );
-    final tunnel = TunnelController(
-      engine: MockTunnelEngine(),
-      profiles: profiles,
-      settings: settings,
-    );
-    addTearDown(() {
-      tunnel.dispose();
-      profiles.dispose();
-      settings.dispose();
-    });
-    await tester.binding.setSurfaceSize(const Size(360, 780));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+  for (final (language, message, direction) in [
+    ('ar', 'لم يجد السنجاب مسارًا بعد', TextDirection.rtl),
+    ('tr', 'Sincabın henüz bir rotası yok', TextDirection.ltr),
+  ]) {
+    testWidgets('home fits a narrow window in $language', (tester) async {
+      SharedPreferences.setMockInitialValues({'orex_ray_language': language});
+      final l10n = await OrexL10n.load();
+      final profiles = await ProfilesController.load();
+      final settings = await ConnectionSettingsController.load(
+        operatingSystem: 'android',
+      );
+      final tunnel = TunnelController(
+        engine: MockTunnelEngine(),
+        profiles: profiles,
+        settings: settings,
+      );
+      addTearDown(() {
+        tunnel.dispose();
+        profiles.dispose();
+        settings.dispose();
+      });
+      await tester.binding.setSurfaceSize(const Size(360, 780));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    await tester.pumpWidget(MaterialApp(
-      theme: OrexTheme.dark,
-      locale: l10n.locale,
-      supportedLocales: OrexL10n.supportedLocales,
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      home: HomeScreen(tunnel: tunnel),
-    ));
-    await tester.pumpAndSettle();
-    expect(find.text('لم يجد السنجاب مسارًا بعد'), findsOneWidget);
-    expect(
-      Directionality.of(tester.element(find.byType(HomeScreen))),
-      TextDirection.rtl,
-    );
-    expect(tester.takeException(), isNull);
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
+      await tester.pumpWidget(MaterialApp(
+        theme: OrexTheme.dark,
+        locale: l10n.locale,
+        supportedLocales: OrexL10n.supportedLocales,
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        home: HomeScreen(tunnel: tunnel),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text(message), findsOneWidget);
+      expect(
+        Directionality.of(tester.element(find.byType(HomeScreen))),
+        direction,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
 }

@@ -72,6 +72,7 @@ class OrexTheme {
         ? Colors.white
         : Colors.black;
     return base.copyWith(
+      extensions: [palette],
       colorScheme: base.colorScheme.copyWith(
         primary: palette.accent,
         onPrimary: onAccent,
@@ -107,8 +108,19 @@ class OrexTheme {
       checkboxTheme: CheckboxThemeData(
         fillColor: WidgetStateProperty.resolveWith((states) =>
             states.contains(WidgetState.selected) ? palette.accent : null),
-        checkColor: WidgetStatePropertyAll(onAccent),
-        side: BorderSide(color: palette.border),
+        checkColor: WidgetStatePropertyAll(
+          OrexPalette.readableText(onAccent, palette.accent),
+        ),
+        side: WidgetStateBorderSide.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) {
+            return BorderSide(color: palette.border);
+          }
+          if (states.contains(WidgetState.selected)) return BorderSide.none;
+          return BorderSide(
+            color: OrexPalette.readableText(palette.mutedText, palette.surface),
+            width: 1.5,
+          );
+        }),
       ),
       radioTheme: RadioThemeData(
         fillColor: WidgetStateProperty.resolveWith((states) =>

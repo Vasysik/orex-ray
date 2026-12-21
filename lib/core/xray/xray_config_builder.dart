@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../geodata/geo_rule.dart';
 import '../tunnel/tunnel_models.dart';
 
 class XrayConfigBuilder {
@@ -19,6 +20,7 @@ class XrayConfigBuilder {
     bool bypassPrivateNetworks = true,
     bool sniffingEnabled = true,
     bool geoRoutingEnabled = false,
+    List<GeoRule>? orderedRules,
     List<String> geoDirectRules = const [],
     List<String> geoProxyRules = const [],
     List<String> geoBlockRules = const [],
@@ -58,6 +60,7 @@ class XrayConfigBuilder {
       ],
       bypassPrivateNetworks: bypassPrivateNetworks,
       geoRoutingEnabled: geoRoutingEnabled,
+      orderedRules: orderedRules,
       geoDirectRules: geoDirectRules,
       geoProxyRules: geoProxyRules,
       geoBlockRules: geoBlockRules,
@@ -77,6 +80,7 @@ class XrayConfigBuilder {
     bool bypassPrivateNetworks = true,
     bool sniffingEnabled = true,
     bool geoRoutingEnabled = false,
+    List<GeoRule>? orderedRules,
     List<String> geoDirectRules = const [],
     List<String> geoProxyRules = const [],
     List<String> geoBlockRules = const [],
@@ -105,6 +109,7 @@ class XrayConfigBuilder {
       ],
       bypassPrivateNetworks: bypassPrivateNetworks,
       geoRoutingEnabled: geoRoutingEnabled,
+      orderedRules: orderedRules,
       geoDirectRules: geoDirectRules,
       geoProxyRules: geoProxyRules,
       geoBlockRules: geoBlockRules,
@@ -122,6 +127,7 @@ class XrayConfigBuilder {
     bool bypassPrivateNetworks = true,
     bool sniffingEnabled = true,
     bool geoRoutingEnabled = false,
+    List<GeoRule>? orderedRules,
     List<String> geoDirectRules = const [],
     List<String> geoProxyRules = const [],
     List<String> geoBlockRules = const [],
@@ -140,6 +146,7 @@ class XrayConfigBuilder {
       ),
       bypassPrivateNetworks: bypassPrivateNetworks,
       geoRoutingEnabled: geoRoutingEnabled,
+      orderedRules: orderedRules,
       geoDirectRules: geoDirectRules,
       geoProxyRules: geoProxyRules,
       geoBlockRules: geoBlockRules,
@@ -177,11 +184,33 @@ class XrayConfigBuilder {
     ];
   }
 
+  // Xray 26.4.13 accepts /0 in a routing rule but fails to match either
+  // family at runtime. Both /1 halves in one rule also fail. Emit adjacent
+  // rules with the same target, leaving saved values and TUN routes intact.
+  Iterable<List<String>> _matchGroups(GeoRule route) sync* {
+    const halves = {
+      '0.0.0.0/0': ['0.0.0.0/1', '128.0.0.0/1'],
+      '::/0': ['::/1', '8000::/1'],
+    };
+    if (route.field != GeoField.ip || !route.values.any(halves.containsKey)) {
+      yield route.values;
+      return;
+    }
+    final other = route.values.where((v) => !halves.containsKey(v)).toList();
+    if (other.isNotEmpty) yield other;
+    for (final value in route.values) {
+      for (final cidr in halves[value] ?? const <String>[]) {
+        yield [cidr];
+      }
+    }
+  }
+
   String _encode(
     TunnelTarget target, {
     required List<Map<String, Object?>> inbounds,
     required bool bypassPrivateNetworks,
     required bool geoRoutingEnabled,
+    required List<GeoRule>? orderedRules,
     required List<String> geoDirectRules,
     required List<String> geoProxyRules,
     required List<String> geoBlockRules,
@@ -194,18 +223,32 @@ class XrayConfigBuilder {
         ? <String, Object?>{'balancerTag': 'orexray-balancer'}
         : <String, Object?>{'outboundTag': 'proxy'};
 
+    final routes = orderedRules ?? GeoRule.legacy(
+      block: geoBlockRules,
+      direct: geoDirectRules,
+      proxy: geoProxyRules,
+    );
     final rules = <Map<String, Object?>>[
-      if (geoRoutingEnabled)
-        ..._geoRules(geoBlockRules, {'outboundTag': 'block'}),
-      if (geoRoutingEnabled)
-        ..._geoRules(geoDirectRules, {'outboundTag': 'direct'}),
-      if (bypassPrivateNetworks)
-        {
-          'type': 'field',
-          'ip': _privateNetworks,
-          'outboundTag': 'direct',
-        },
-      if (geoRoutingEnabled) ..._geoRules(geoProxyRules, routeToTarget),
+      for (final route in routes)
+        if (route.field == GeoField.localNetworks) ...[
+          if (bypassPrivateNetworks)
+            {
+              'type': 'field',
+              'ip': geoRoutingEnabled || route.applyWithoutGeoData
+                  ? route.entries
+                  : GeoRule.privateNetworks,
+              'outboundTag': 'direct',
+            },
+        ] else if (geoRoutingEnabled && route.enabled)
+          for (final values in _matchGroups(route))
+            {
+              'type': 'field',
+              route.field.name: values,
+              if (route.action == GeoAction.proxy)
+                ...routeToTarget
+              else
+                'outboundTag': route.action.name,
+            },
       {
         'type': 'field',
         'network': 'tcp,udp',
@@ -298,36 +341,6 @@ class XrayConfigBuilder {
     if (profileId == null) return null;
     if (target.fallbackProfile?.id == profileId) return 'fallback-proxy';
     return null;
-  }
-
-  List<Map<String, Object?>> _geoRules(
-    List<String> values,
-    Map<String, Object?> destination,
-  ) {
-    final ip = <String>[];
-    final domain = <String>[];
-    for (final value in values) {
-      final rule = value.trim().toLowerCase();
-      if (rule.startsWith('geoip:')) {
-        ip.add(rule);
-      } else if (rule.startsWith('geosite:')) {
-        domain.add(rule);
-      }
-    }
-    return [
-      if (domain.isNotEmpty)
-        {
-          'type': 'field',
-          'domain': domain,
-          ...destination,
-        },
-      if (ip.isNotEmpty)
-        {
-          'type': 'field',
-          'ip': ip,
-          ...destination,
-        },
-    ];
   }
 
   Map<String, Object?> _proxyOutbound(
@@ -429,14 +442,4 @@ class XrayConfigBuilder {
         if (enabled) 'destOverride': ['http', 'tls', 'quic'],
       };
 
-  static const _privateNetworks = <String>[
-    '10.0.0.0/8',
-    '100.64.0.0/10',
-    '127.0.0.0/8',
-    '169.254.0.0/16',
-    '172.16.0.0/12',
-    '192.168.0.0/16',
-    '224.0.0.0/4',
-    '240.0.0.0/4',
-  ];
 }

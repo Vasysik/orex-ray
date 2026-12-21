@@ -11,6 +11,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../app_version.dart';
+import 'geo_categories.dart';
+import 'geo_rule.dart';
 import '../../shared/l10n/orex_l10n.dart';
 
 class GeoAssetStatus {
@@ -103,6 +105,37 @@ class GeoDataController extends ChangeNotifier {
   String? get error => _error;
   String get directoryPath => _directory.path;
 
+  // Reusable values are independent of the ordered rules used by the tunnel.
+  String _libraryKey(GeoField field) => 'orex_ray_geo_library_${field.name}_v1';
+
+  Map<String, String> libraryValues(GeoField field) {
+    final stored = _preferences.get(_libraryKey(field));
+    if (stored == null) return {};
+    if (stored is! String) throw const FormatException('Invalid library');
+    final data = jsonDecode(stored);
+    if (data is! Map<String, dynamic>) {
+      throw const FormatException('Invalid library');
+    }
+    return {
+      for (final entry in data.entries)
+        if (entry.value is String &&
+            GeoRule.normalize(field, entry.key) == entry.key)
+          entry.key: entry.value as String,
+    };
+  }
+
+  Future<void> saveLibraryValues(
+      GeoField field, Map<String, String> values) async {
+    for (final input in values.keys) {
+      if (GeoRule.normalize(field, input) != input) {
+        throw const FormatException('Invalid library value');
+      }
+    }
+    if (!await _preferences.setString(_libraryKey(field), jsonEncode(values))) {
+      throw StateError('Could not save library');
+    }
+  }
+
   Future<void> setAutoUpdate(bool value) async {
     if (_autoUpdate == value) return;
     _autoUpdate = value;
@@ -152,15 +185,38 @@ class GeoDataController extends ChangeNotifier {
         statuses.add(GeoAssetStatus(name: item.$1, fileName: item.$2));
       }
     }
-    _assets = statuses;
+    final extras = <GeoAssetStatus>[];
+    await for (final entity in _directory.list(followLinks: false)) {
+      if (entity is! File) continue;
+      final name = p.basename(entity.path);
+      if (GeoRule.assetField(name) == null) continue;
+      final stat = await entity.stat();
+      if (stat.type != FileSystemEntityType.file) continue;
+      extras.add(GeoAssetStatus(
+        name: name,
+        fileName: name,
+        sizeBytes: stat.size,
+        modifiedAt: stat.modified,
+        installed: true,
+      ));
+    }
+    extras.sort((a, b) => a.name.compareTo(b.name));
+    _assets = [...statuses, ...extras];
     notifyListeners();
   }
 
+  Future<List<String>> categories(GeoAssetStatus asset) async {
+    if (!_assets.contains(asset) || !asset.installed) {
+      throw const FormatException('Unavailable GeoData file');
+    }
+    return readGeoCategories(File(p.join(_directory.path, asset.fileName)));
+  }
 
   Future<void> importCustomAsset(String targetFileName, XFile source) async {
     if (_updating) return;
-    if (targetFileName != 'geoip.dat' && targetFileName != 'geosite.dat') {
-      throw FormatException('Only geoip.dat and geosite.dat are supported'.tr);
+    if (targetFileName != 'geoip.dat' && targetFileName != 'geosite.dat' &&
+        GeoRule.assetField(targetFileName) == null) {
+      throw FormatException('Use a name like geoip_RU.dat or geosite_RU.dat'.tr);
     }
     _updating = true;
     _progress = 0;
@@ -175,9 +231,14 @@ class GeoDataController extends ChangeNotifier {
       if (await temp.exists()) await temp.delete();
       final sink = temp.openWrite();
       try {
-        await for (final chunk in source.openRead()) {
-          sink.add(chunk);
-        }
+        var received = 0;
+        await sink.addStream(source.openRead().map((chunk) {
+          received += chunk.length;
+          if (received > _maxAssetBytes) {
+            throw FormatException('GeoData file is larger than 256 MB'.tr);
+          }
+          return chunk;
+        }));
         await sink.flush();
       } finally {
         await sink.close();
@@ -186,7 +247,7 @@ class GeoDataController extends ChangeNotifier {
       if (length <= 0) {
         throw FormatException('An empty GeoData file is selected'.tr);
       }
-      if (length > 256 * 1024 * 1024) {
+      if (length > _maxAssetBytes) {
         throw FormatException('GeoData file is larger than 256 MB'.tr);
       }
 

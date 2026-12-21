@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/settings/connection_settings_controller.dart';
 import '../../core/tunnel/tunnel_models.dart';
 import '../../shared/theme/orex_palette.dart';
+import '../../shared/widgets/address_privacy.dart';
 import '../../shared/widgets/orex_confirm_dialog.dart';
 import '../../shared/widgets/orex_edit_dialog.dart';
 import '../../shared/widgets/orex_proxy_copy.dart';
@@ -80,7 +81,7 @@ class ConnectionScreen extends StatelessWidget {
                   leading: Icon(Icons.cable_rounded, color: editableIconColor),
                   title: const Text('SOCKS5'),
                   subtitle: Text(
-                    '${settings.allowLan ? '0.0.0.0' : '127.0.0.1'}:${settings.socksPort}',
+                    '${context.privateAddress(settings.allowLan ? '0.0.0.0' : '127.0.0.1')}:${settings.socksPort}',
                   ),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -114,7 +115,7 @@ class ConnectionScreen extends StatelessWidget {
                   leading: Icon(Icons.http_rounded, color: editableIconColor),
                   title: const Text('HTTP'),
                   subtitle: Text(
-                    '${settings.allowLan ? '0.0.0.0' : '127.0.0.1'}:${settings.httpPort}',
+                    '${context.privateAddress(settings.allowLan ? '0.0.0.0' : '127.0.0.1')}:${settings.httpPort}',
                   ),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
