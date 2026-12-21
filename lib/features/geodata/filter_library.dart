@@ -281,12 +281,13 @@ class _FilterLibraryState extends State<FilterLibrary> {
     if (widget.field == GeoField.domain)
       ('Domain zones'.tr, () => _list(_catalog.zones)),
     for (final asset in _catalog.assets)
-      (
-        asset.name,
-        () => _catalog.unavailable.contains(asset)
-            ? _unavailable()
-            : _ranked(_catalog.categories[asset]!, 'Other categories'.tr)
-      ),
+      if (_catalog.categories[asset]?.isNotEmpty ?? true)
+        (
+          asset.name,
+          () => _catalog.unavailable.contains(asset)
+              ? _unavailable()
+              : _ranked(_catalog.categories[asset]!, 'Other categories'.tr)
+        ),
     ('Custom entries'.tr, _saved),
     (
       'Selected only'.tr,
@@ -307,14 +308,19 @@ class _FilterLibraryState extends State<FilterLibrary> {
         ),
       );
 
-  Widget _content() => FutureBuilder<void>(
+  Widget _content(double width, double inset, bool compact) =>
+      FutureBuilder<void>(
         future: _loaded,
         builder: (context, state) {
           if (state.hasError) return _unavailable();
           if (state.connectionState != ConnectionState.done) {
             return const Center(child: CircularProgressIndicator());
           }
-          return _tabs[_tab].$2();
+          return Column(children: [
+            if (!compact) _sources(width, inset),
+            if (!compact) const Divider(height: 1),
+            Expanded(child: _tabs[_tab].$2()),
+          ]);
         },
       );
 
@@ -442,8 +448,6 @@ class _FilterLibraryState extends State<FilterLibrary> {
                   setState(() => _query = value.trim().toLowerCase()),
             ),
           ),
-          if (!compact) _sources(constraints.maxWidth, inset),
-          if (!compact) const Divider(height: 1),
           Expanded(
             child: ListTileTheme(
               data: ListTileTheme.of(context).copyWith(
@@ -452,7 +456,7 @@ class _FilterLibraryState extends State<FilterLibrary> {
                 horizontalTitleGap: 12,
                 minVerticalPadding: 6,
               ),
-              child: _content(),
+              child: _content(constraints.maxWidth, inset, compact),
             ),
           ),
           if (!short || (!keyboard && constraints.maxHeight >= 168)) ...[

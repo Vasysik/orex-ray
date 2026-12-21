@@ -402,17 +402,18 @@ class _ConnectionHero extends StatelessWidget {
         ? tunnel.effectivePingStatusFor(profile)
         : PingStatus.unknown;
     final routeFailed = ConnectionVisualStatus.isRouteFailed(pingStatus);
-    final fallbackMessage = snapshot.message ??
-        (hasProfile
-            ? 'Ready to connect {}'.trf([profile.name])
-            : 'Add a profile first'.tr);
-    final secondaryText = !showStatusText && active
+    final statusMessage = !showStatusText && active
         ? routeFailed
             ? 'Connection error'.tr
             : pingStatus != PingStatus.success
                 ? 'Checking the route…'.tr
-                : fallbackMessage
-        : fallbackMessage;
+                : snapshot.message
+        : snapshot.message;
+    final showingProfileName = statusMessage == null && hasProfile;
+    final secondaryText = statusMessage ??
+        (hasProfile
+            ? 'Ready to connect {}'.trf([profile.name])
+            : 'Add a profile first'.tr);
 
     return GlassPanel(
       staticBackdrop: Theme.of(context).platform == TargetPlatform.android,
@@ -438,6 +439,8 @@ class _ConnectionHero extends StatelessWidget {
           ],
           Text(
             context.privateLabel(secondaryText),
+            maxLines: showingProfileName ? 1 : null,
+            overflow: showingProfileName ? TextOverflow.ellipsis : null,
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodySmall,
           ),
@@ -455,6 +458,8 @@ class _ConnectionHero extends StatelessWidget {
                 : hasProfile
                     ? (profile.isBalancer ? profile.endpoint : context.privateAddress(profile.endpoint))
                     : 'The squirrel has no route yet'.tr,
+            maxLines: !active && hasProfile ? 1 : null,
+            overflow: !active && hasProfile ? TextOverflow.ellipsis : null,
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.titleMedium,
           ),

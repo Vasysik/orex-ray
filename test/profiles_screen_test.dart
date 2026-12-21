@@ -261,6 +261,83 @@ void main() {
     expect(find.textContaining(longHost), findsNothing);
   });
 
+  testWidgets('long profile names keep the power button and ping target stable',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final probe = _CountingProfilesLatencyProbe(
+      const LatencyProbeResult.success(47),
+    );
+    final profiles = await ProfilesController.load(latencyProbe: probe);
+    final settings = await ConnectionSettingsController.load(
+      operatingSystem: 'android',
+    );
+    final short = await profiles.importVlessLink(
+      'vless://11111111-1111-4111-8111-111111111111@one.example:443'
+      '?encryption=none&security=none&type=tcp#Short',
+    );
+    final long = await profiles.importVlessLink(
+      'vless://22222222-2222-4222-8222-222222222222@two.example:443'
+      '?encryption=none&security=none&type=tcp#${'LongName' * 32}',
+    );
+    final tunnel = TunnelController(
+      engine: const _ProfilesTestTunnelEngine(),
+      profiles: profiles,
+      settings: settings,
+      egressRefreshPolicy: const ExitLocationRefreshPolicy.disabled(),
+    );
+    addTearDown(() {
+      tunnel.dispose();
+      profiles.dispose();
+      settings.dispose();
+      return tester.binding.setSurfaceSize(null);
+    });
+
+    Future<void> show(Widget body) async {
+      await tester.pumpWidget(MaterialApp(
+        theme: OrexTheme.dark.copyWith(platform: TargetPlatform.android),
+        home: Scaffold(body: body),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    for (final width in [360.0, 1000.0]) {
+      await tester.binding.setSurfaceSize(Size(width, 840));
+      await profiles.select(short.id);
+      await show(HomeScreen(tunnel: tunnel));
+      final button = find.bySemanticsLabel('Подключить OrexRay');
+      final before = tester.getRect(button);
+      await profiles.select(long.id);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(button), before);
+      final ready = tester.widget<Text>(find.textContaining('Готовы подключить'));
+      expect(ready.maxLines, 1);
+      expect(ready.overflow, TextOverflow.ellipsis);
+    }
+
+    await tester.binding.setSurfaceSize(const Size(360, 840));
+    await profiles.select(short.id);
+    await show(ProfilesScreen(profiles: profiles, tunnel: tunnel));
+    Finder row(String name) =>
+        find.ancestor(of: find.text(name), matching: find.byType(ListTile));
+    expect(tester.getSize(row(long.name)).height,
+        tester.getSize(row(short.name)).height);
+    final text = find.descendant(of: row(long.name), matching: find.text('- мс'));
+    final target = find.ancestor(of: text, matching: find.byType(InkWell)).first;
+    final bounds = tester.getRect(target);
+    expect(bounds.height, greaterThanOrEqualTo(kMinInteractiveDimension));
+    expect(bounds.width, greaterThanOrEqualTo(kMinInteractiveDimension));
+    final edge = bounds.topCenter + const Offset(0, 2);
+    expect(tester.getRect(text).contains(edge), isFalse);
+    final before = probe.calls;
+    await tester.tapAt(edge);
+    await tester.pumpAndSettle();
+    expect(probe.calls, before + 1);
+    expect(profiles.selectedTarget?.id, short.id);
+    expect(find.descendant(of: row(long.name), matching: find.text('47 мс')),
+        findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('duplicate profile names show distinct stable IDs',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
@@ -1207,6 +1284,10 @@ vless://cccccccc-cccc-4ccc-8ccc-cccccccccccc@real.example:443?encryption=none&se
     expect(tunnel.canRefreshTargetLatency(inactive.id), isFalse);
     expect(tunnel.canRefreshTargetLatency(balancer.id), isFalse);
 
+    await tester.tap(find.text('1000 мс'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(profiles.selectedTarget?.id, active.id);
+    expect(tunnel.snapshot.profile?.id, active.id);
     await tunnel.refreshProfileLatency(inactive.id);
     expect(directProbe.calls, 1);
 

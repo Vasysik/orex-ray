@@ -913,7 +913,7 @@ void main() {
     }
   });
 
-  testWidgets('popular GeoIP countries and services use real tags once',
+  testWidgets('GeoIP separates service tags from the Countries list',
       (tester) async {
     SharedPreferences.setMockInitialValues({'orex_ray_language': 'pl'});
     await OrexL10n.load();
@@ -928,9 +928,11 @@ void main() {
     expect(find.text('geoip:su'), findsNothing);
     await selectLibraryTab(tester, 'GeoIP');
     expect(find.text('geoip:telegram'), findsOneWidget);
+    expect(find.text('geoip:private'), findsOneWidget);
+    expect(find.text('geoip:pl'), findsNothing);
+    await selectLibraryTab(tester, 'Countries'.tr);
     expect(find.text('geoip:pl'), findsOneWidget);
-    expect(tester.getTopLeft(find.text('geoip:telegram')).dy,
-        lessThan(tester.getTopLeft(find.text('geoip:pl')).dy));
+    expect(find.text('geoip:telegram'), findsNothing);
   });
 
   testWidgets('a country-only GeoIP file shows its tags without a detour',
@@ -948,6 +950,11 @@ void main() {
     expect(find.text('ext:geoip_RU.dat:pl'), findsOneWidget);
     expect(find.text('0.0.0.0/0'), findsOneWidget);
     expect(find.text('::/0'), findsOneWidget);
+    await selectLibraryTab(tester, 'Countries'.tr);
+    expect(find.text('geoip:pl'), findsOneWidget);
+    expect(find.text('ext:geoip_RU.dat:pl'), findsOneWidget);
+    expect(find.text('GeoIP'), findsNothing);
+    expect(find.text('geoip_RU.dat'), findsNothing);
   });
 
   testWidgets('one filter can mix a CIDR and categories from two files',
@@ -1001,7 +1008,8 @@ void main() {
     final items = tester.widget<DropdownButton<int>>(sources).items!;
     expect((items[items.length - 2].child as Text).data, 'Пользовательские');
     expect((items.last.child as Text).data, 'Только выбранные');
-    await tester.tap(find.text('geoip_RU.dat').last);
+    expect(find.text('geoip_RU.dat'), findsNothing);
+    await tester.tap(find.text('Countries'.tr).last);
     await tester.pumpAndSettle();
     expect(find.text('ext:geoip_RU.dat:ru'), findsOneWidget);
     await tester.tap(find.text('Россия'));

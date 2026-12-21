@@ -106,7 +106,9 @@ class FilterCatalog {
       try {
         final tags = await _controller.categories(asset);
         final rows = _fromTags(asset, tags);
-        categories[asset] = rows;
+        // Country tags from every file are already grouped in Countries.
+        // Keep all rows in the combined catalog, including ext: references.
+        categories[asset] = rows.where((row) => row.region == null).toList();
         for (final row in rows) {
           _known[row.value] = row;
         }

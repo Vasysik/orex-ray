@@ -2437,7 +2437,11 @@ class _ProfileCard extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (showPing)
-                    _PingBadge(latencyMs: latencyMs, onTap: onRefreshPing),
+                    _PingBadge(
+                      latencyMs: latencyMs,
+                      onTap: onRefreshPing,
+                      expandTarget: true,
+                    ),
                   _menu(),
                 ],
               );
@@ -2518,10 +2522,12 @@ class _PingBadge extends StatelessWidget {
   const _PingBadge({
     required this.latencyMs,
     required this.onTap,
+    this.expandTarget = false,
   });
 
   final int? latencyMs;
   final VoidCallback? onTap;
+  final bool expandTarget;
 
   @override
   Widget build(BuildContext context) {
@@ -2534,26 +2540,48 @@ class _PingBadge extends StatelessWidget {
     };
     final tint = color.withValues(alpha: 0.12);
     final background = Color.alphaBlend(tint, palette.surface);
-    return InkWell(
-      borderRadius: BorderRadius.circular(999),
-      mouseCursor:
-          onTap == null ? SystemMouseCursors.basic : SystemMouseCursors.click,
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-        decoration: BoxDecoration(
-          color: tint,
-          borderRadius: BorderRadius.circular(999),
-        ),
-        child: Text(
-          latencyMs == null ? '- ms'.tr : '{} ms'.trf([latencyMs]),
-          style: TextStyle(
-            color: OrexPalette.readableText(color, background),
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-          ),
+    final badge = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: tint,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        latencyMs == null ? '- ms'.tr : '{} ms'.trf([latencyMs]),
+        style: TextStyle(
+          color: OrexPalette.readableText(color, background),
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
         ),
       ),
+    );
+    final target = expandTarget
+        ? Container(
+            constraints: const BoxConstraints(
+              minWidth: kMinInteractiveDimension,
+              minHeight: kMinInteractiveDimension,
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 3),
+            child: Center(widthFactor: 1, heightFactor: 1, child: badge),
+          )
+        : badge;
+    if (onTap == null) {
+      // A disabled InkWell lets the parent ListTile switch the active VPN.
+      // Consume the tap without advertising a focusable action.
+      return MouseRegion(
+        cursor: SystemMouseCursors.basic,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          onTap: () {},
+          child: target,
+        ),
+      );
+    }
+    return InkWell(
+      borderRadius: BorderRadius.circular(999),
+      onTap: onTap,
+      child: target,
     );
   }
 }
