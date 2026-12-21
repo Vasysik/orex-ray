@@ -2540,33 +2540,53 @@ class _PingBadge extends StatelessWidget {
     };
     final tint = color.withValues(alpha: 0.12);
     final background = Color.alphaBlend(tint, palette.surface);
+    final style = DefaultTextStyle.of(context).style.copyWith(
+      color: OrexPalette.readableText(color, background),
+      fontSize: 12,
+      fontWeight: FontWeight.w600,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    const padding = EdgeInsets.symmetric(horizontal: 9, vertical: 4);
+    final minWidth = (latencyMs ?? 0) < 10
+        ? padding.horizontal +
+            TextPainter.computeWidth(
+              text: TextSpan(text: '{} ms'.trf([88]), style: style),
+              textDirection: Directionality.of(context),
+              textScaler: MediaQuery.textScalerOf(context),
+              maxLines: 1,
+            )
+        : 0.0;
     final badge = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      constraints: BoxConstraints(minWidth: minWidth),
+      padding: padding,
       decoration: BoxDecoration(
         color: tint,
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
         latencyMs == null ? '- ms'.tr : '{} ms'.trf([latencyMs]),
-        style: TextStyle(
-          color: OrexPalette.readableText(color, background),
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-        ),
+        textAlign: TextAlign.center,
+        maxLines: 1,
+        style: style,
       ),
     );
-    final target = expandTarget
-        ? Container(
-            constraints: const BoxConstraints(
-              minWidth: kMinInteractiveDimension,
-              minHeight: kMinInteractiveDimension,
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 3),
-            child: Center(widthFactor: 1, heightFactor: 1, child: badge),
-          )
-        : badge;
+    // Material adds hit padding outside the visible ink and focus outline.
+    final target = TextButton(
+      onPressed: onTap,
+      style: TextButton.styleFrom(
+        textStyle: style,
+        padding: EdgeInsets.zero,
+        minimumSize: Size.zero,
+        visualDensity: VisualDensity.standard,
+        tapTargetSize: expandTarget
+            ? MaterialTapTargetSize.padded
+            : MaterialTapTargetSize.shrinkWrap,
+        shape: const StadiumBorder(),
+      ),
+      child: badge,
+    );
     if (onTap == null) {
-      // A disabled InkWell lets the parent ListTile switch the active VPN.
+      // A disabled button lets the parent ListTile switch the active VPN.
       // Consume the tap without advertising a focusable action.
       return MouseRegion(
         cursor: SystemMouseCursors.basic,
@@ -2578,11 +2598,7 @@ class _PingBadge extends StatelessWidget {
         ),
       );
     }
-    return InkWell(
-      borderRadius: BorderRadius.circular(999),
-      onTap: onTap,
-      child: target,
-    );
+    return target;
   }
 }
 

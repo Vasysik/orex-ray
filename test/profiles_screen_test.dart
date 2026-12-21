@@ -322,19 +322,43 @@ void main() {
     expect(tester.getSize(row(long.name)).height,
         tester.getSize(row(short.name)).height);
     final text = find.descendant(of: row(long.name), matching: find.text('- мс'));
-    final target = find.ancestor(of: text, matching: find.byType(InkWell)).first;
+    final target = find.ancestor(of: text, matching: find.byType(TextButton));
+    Rect badgeBounds(Finder label) => tester.getRect(
+          find.ancestor(of: label, matching: find.byType(Container)).first,
+        );
+    final badge = badgeBounds(text);
+    final ink = find.ancestor(of: text, matching: find.byType(InkWell)).first;
+    expect(tester.getRect(ink), badge);
     final bounds = tester.getRect(target);
     expect(bounds.height, greaterThanOrEqualTo(kMinInteractiveDimension));
     expect(bounds.width, greaterThanOrEqualTo(kMinInteractiveDimension));
+    expect(badge.height, lessThan(bounds.height));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(badge.center);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(ink), badge);
+    await mouse.removePointer();
     final edge = bounds.topCenter + const Offset(0, 2);
-    expect(tester.getRect(text).contains(edge), isFalse);
+    expect(badge.contains(edge), isFalse);
     final before = probe.calls;
     await tester.tapAt(edge);
     await tester.pumpAndSettle();
     expect(probe.calls, before + 1);
     expect(profiles.selectedTarget?.id, short.id);
-    expect(find.descendant(of: row(long.name), matching: find.text('47 мс')),
-        findsOneWidget);
+    Rect measured(int ms) => badgeBounds(find.descendant(
+          of: row(long.name),
+          matching: find.text('$ms мс'),
+        ));
+    expect(measured(47).width, closeTo(badge.width, 0.1));
+    probe.result = const LatencyProbeResult.success(7);
+    await profiles.refreshLatency(long.id);
+    await tester.pumpAndSettle();
+    expect(measured(7).width, closeTo(badge.width, 0.1));
+    probe.result = const LatencyProbeResult.success(147);
+    await profiles.refreshLatency(long.id);
+    await tester.pumpAndSettle();
+    expect(measured(147).width, greaterThan(badge.width));
     expect(tester.takeException(), isNull);
   });
 
@@ -1314,7 +1338,7 @@ class _ProfilesSubscriptionSource extends SubscriptionSource {
 class _CountingProfilesLatencyProbe extends LatencyProbe {
   _CountingProfilesLatencyProbe(this.result);
 
-  final LatencyProbeResult result;
+  LatencyProbeResult result;
   int calls = 0;
 
   @override
